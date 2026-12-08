@@ -52,7 +52,8 @@
   **Line-up**: filter or search → click a card to add it (badge = slot, max 10) → **Save** → re-enter the hangar once.
 - **多账号**：队列与拥有状态按账号隔离；检测到多个已读档账号时须在标题栏选择，切换后自动载入该账号队列，加载完成前保存按钮禁用。
   **Accounts**: line-ups and ownership are per account; with several accounts the header asks you to pick one, switching loads that account's queue, and Save stays disabled until it has loaded.
-- **刷新**：「刷新」按钮或切回标签页只更新拥有状态与目录，不覆盖未保存的编辑。
+- **刷新与分页**：列表分批加载（300/次），可点下方「加载更多」或滚动到底继续；「刷新」按钮或切回标签页只更新拥有状态与目录，不覆盖未保存的编辑。
+  **Refresh & paging**: the grid loads 300 at a time - use the **Load more** button or scroll to the bottom; the refresh button or returning to the tab only updates ownership and the catalogue, never an unsaved draft.
   **Refresh**: the button or returning to the tab only updates ownership and the catalogue; unsaved edits are kept.
 
 ## 文件结构 / Layout
