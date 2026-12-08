@@ -1,0 +1,8 @@
+// Rank gate table and country list entries for the branch: a country missing from either is a
+// null lookup the shop walks into when the branch is opened.
+"@override:needBuyToOpenNextInEra" {
+  "@clone:country_usa->country_un" {}
+}
+"@override:country" {
+  c:t = "country_un"
+}

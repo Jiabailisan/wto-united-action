@@ -1,0 +1,17 @@
+{
+  "id": "united-action/panel-menu-sections",
+  "title": "List the panel button in the help menu",
+  "features": [],
+  "variants": [
+    {
+      "written_for": "2.61.0.66",
+      "file": "scripts/mainmenu/topmenusectionsconfigs.nut",
+      "edits": [
+        {
+          "find": "find.nut",
+          "replace": "replace.nut"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "united-action/panel-menu",
+  "title": "Register the United Action panel button",
+  "features": [],
+  "variants": [
+    {
+      "written_for": "2.61.0.66",
+      "file": "scripts/mainmenu/topmenubuttonsconfigs.nut",
+      "edits": [
+        {
+          "find": "find-import.nut",
+          "replace": "replace-import.nut"
+        },
+        {
+          "find": "find-entry.nut",
+          "replace": "replace-entry.nut"
+        }
+      ]
+    }
+  ]
+}

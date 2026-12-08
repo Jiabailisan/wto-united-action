@@ -1,0 +1,424 @@
+/**
+ * wto-united-action: generate the client data for the United Action country branch.
+ *
+ * Reads the player's read-only client packs and writes:
+ *   client/packs/char.vromfs.bin/config/shop.blk.patch.blk   the country_un branch
+ *   client/packs/char.vromfs.bin/config/rank.blk.patch.blk   rank gates + country list
+ *   client/packs/aces.vromfs.bin/config/gui.blk.patch.blk    flag texture preset
+ *   client/packs/lang.vromfs.bin/lang/_common_languages.csv.patch.csv
+ *   client/packs/ui/atlases.vromfs.bin/gameuiskin/flag_invisible.svg
+ *   client/gui-patches/**                                    tab icon + help menu entry
+ *   assets/{icons,names.json,countries.json,flag-source.svg} web panel data
+ *
+ * Usage:
+ *   node tools/generate.mjs --game "F:\\WTOffline" --out .
+ * Options: --tree reserve|all (default reserve), --dry-run
+ */
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { decodeBlk, parseSharedNameMap } from './lib/blk/src/index.ts';
+import { readArchive, getFile, NAME_MAP_PATH } from './lib/vromfs/src/index.ts';
+import { BRANCH_OF_CLASS, CLASS_ORDER, BRANCH_ORDER } from '../shared/vehicle-classes.mjs';
+
+const CHAR = 'char.vromfs.bin';
+const ACES = 'aces.vromfs.bin';
+const LANG = 'lang.vromfs.bin';
+const ATLASES = 'ui/atlases.vromfs.bin';
+const FLAG_SLOT = 'gameuiskin/flag_invisible.svg';
+const FLAG_ASSET = '#ui/gameuiskin#flag_invisible.svg';
+const PANEL_URL = 'http://{{LOCAL_ENDPOINT}}/mods/jiabailisan.united-action/panel';
+
+const UNIT_FOLDERS = {
+  aircraft: ['gamedata/flightmodels/'],
+  helicopter: ['gamedata/flightmodels/'],
+  tank: ['gamedata/units/tankmodels/'],
+  ship: ['gamedata/units/ships/'],
+  boat: ['gamedata/units/ships/'],
+};
+
+function parseArgs(argv) {
+  const parsed = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (!token.startsWith('--')) continue;
+    const name = token.slice(2);
+    if (name === 'dry-run') parsed.dryRun = true;
+    else parsed[name.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase())] = argv[(i += 1)];
+  }
+  return parsed;
+}
+
+const args = parseArgs(process.argv.slice(2));
+if (!args.game || !args.out) {
+  console.error('usage: node tools/generate.mjs --game "<client or stock dir>" --out "<mod dir>" [--tree reserve|all] [--dry-run]');
+  process.exit(2);
+}
+const treeScope = args.tree ?? 'reserve';
+if (treeScope !== 'reserve' && treeScope !== 'all') throw new Error('--tree must be reserve or all');
+
+const game = resolveGame(args.game);
+const out = args.out;
+
+const charArchive = readArchive(readFileSync(join(game, CHAR)));
+const acesArchive = readArchive(readFileSync(join(game, ACES)));
+const langArchive = readArchive(readFileSync(join(game, LANG)));
+const charShared = sharedNames(charArchive);
+const wpcost = decodeBlk(getFile(charArchive, 'config/wpcost.blk'), charShared);
+const unittags = decodeBlk(getFile(charArchive, 'config/unittags.blk'), charShared);
+
+const tagNames = new Set(unittags.blocks.map((block) => block.name));
+const unitsCsv = parseCsv(textFile(langArchive, 'lang/units.csv'));
+const countryCsv = parseCsv(textFile(langArchive, 'lang/_common_languages.csv'));
+const EN_COL = Math.max(1, unitsCsv.header.indexOf('<English>'));
+const ZH_COL = unitsCsv.header.indexOf('<Chinese>');
+const HZH_COL = unitsCsv.header.indexOf('<HChinese>');
+const WIDE = unitsCsv.header.length >= 4;
+
+const vehicles = [];
+const skipped = { noCountry: [], noClass: [], noUnitTags: [], noModel: [] };
+for (const block of wpcost.blocks) {
+  const id = block.name;
+  const country = stringParam(block, 'country');
+  const unitClass = stringParam(block, 'unitClass');
+  if (!country || !country.startsWith('country_')) { skipped.noCountry.push(id); continue; }
+  if (!unitClass || !BRANCH_OF_CLASS[unitClass]) { skipped.noClass.push(id); continue; }
+  if (!tagNames.has(id)) { skipped.noUnitTags.push(id); continue; }
+  const branch = BRANCH_OF_CLASS[unitClass];
+  if (!unitModelPath(id, branch)) { skipped.noModel.push(id); continue; }
+  vehicles.push({
+    id, country, unitClass, branch,
+    rank: intParam(block, 'rank') ?? 1,
+    mrank: intParam(block, 'economicRankHistorical') ?? intParam(block, 'economicRank') ?? 0,
+    reserve: intParam(block, 'value') === 0
+      && stringParam(block, 'gift') === undefined
+      && stringParam(block, 'event') === undefined
+      && intParam(block, 'costGold') === undefined,
+    names: {
+      shop: localizedName(id, '_shop'),
+      full: localizedName(id, '_0'),
+    },
+  });
+}
+vehicles.sort((a, b) =>
+  a.branch.localeCompare(b.branch)
+  || compareClass(a.unitClass, b.unitClass)
+  || a.rank - b.rank
+  || a.mrank - b.mrank
+  || a.id.localeCompare(b.id));
+
+const treeVehicles = treeScope === 'reserve'
+  ? (vehicles.filter((v) => v.country === 'country_usa' && v.reserve).length > 0
+      ? vehicles.filter((v) => v.country === 'country_usa' && v.reserve)
+      : vehicles.slice(0, 8))
+  : vehicles;
+
+const stats = {
+  vehicles: vehicles.length,
+  tree: treeVehicles.length,
+  treeScope,
+  branches: {},
+  skipped: Object.fromEntries(Object.entries(skipped).map(([key, list]) => [key, list.length])),
+  source: game,
+  at: new Date().toISOString(),
+};
+for (const vehicle of vehicles) stats.branches[vehicle.branch] = (stats.branches[vehicle.branch] || 0) + 1;
+
+if (args.dryRun) { console.log(JSON.stringify(stats, null, 2)); process.exit(0); }
+
+writeText(join(out, 'client/packs', CHAR, 'config/shop.blk.patch.blk'), shopPatch(treeVehicles));
+writeText(join(out, 'client/packs', CHAR, 'config/rank.blk.patch.blk'), rankPatch());
+writeText(join(out, 'client/packs', ACES, 'config/gui.blk.patch.blk'), guiFlagPatch());
+writeText(join(out, 'client/packs', LANG, 'lang/_common_languages.csv.patch.csv'), countryCsvPatch());
+writeText(join(out, 'client/packs', LANG, 'lang/menu.csv.patch.csv'), menuCsvPatch());
+
+const flagSvg = readFileSync(fileURLToPath(new URL('../assets/flag-source.svg', import.meta.url)));
+const flagPath = join(out, 'client/packs', ATLASES, FLAG_SLOT);
+mkdirSync(dirname(flagPath), { recursive: true });
+writeFileSync(flagPath, flagSvg);
+// A file name the client indexes already; a brand new atlas entry never resolves for this tab.
+rmSync(join(out, 'client/packs', ATLASES, 'gameuiskin/country_un.svg'), { force: true });
+
+writeText(join(out, 'client/gui-patches/un-flag-icon/patch.jsonc'), JSON.stringify({
+  id: 'united-action/flag-icon',
+  title: 'Use the United Action flag for its country tab',
+  features: [],
+  variants: [{
+    written_for: '2.61.0.66',
+    file: 'scripts/slotbar/slotbarwidget.nut',
+    edits: [{ find: 'find.nut', replace: 'replace.nut' }],
+  }],
+}, null, 2) + '\n');
+writeText(join(out, 'client/gui-patches/un-flag-icon/find.nut'),
+  '        countryIcon = getCountryIcon(this.customViewCountryData?[country].icon ?? country)\n');
+writeText(join(out, 'client/gui-patches/un-flag-icon/replace.nut'),
+  '        countryIcon = country == "country_un" ? "' + FLAG_ASSET + '" : getCountryIcon(this.customViewCountryData?[country].icon ?? country)\n');
+
+writeText(join(out, 'client/gui-patches/flag-fallback/patch.jsonc'), JSON.stringify({
+  id: 'united-action/flag-fallback',
+  title: 'Seed the country flag preset so the branch always has an icon',
+  features: [],
+  variants: [{
+    written_for: '2.61.0.66',
+    file: 'scripts/options/countryflagspreset.nut',
+    edits: [{ find: 'find.nut', replace: 'replace.nut' }],
+  }],
+}, null, 2) + '\n');
+writeText(join(out, 'client/gui-patches/flag-fallback/find.nut'), '  countryFlagsPreset.clear()\n');
+writeText(join(out, 'client/gui-patches/flag-fallback/replace.nut'),
+  '  countryFlagsPreset.clear()\n  countryFlagsPreset["country_un"] <- "' + FLAG_ASSET + '"\n');
+
+writeText(join(out, 'client/gui-patches/panel-menu/patch.jsonc'), JSON.stringify({
+  id: 'united-action/panel-menu',
+  title: 'Register the United Action panel button',
+  features: [],
+  variants: [{
+    written_for: '2.61.0.66',
+    file: 'scripts/mainmenu/topmenubuttonsconfigs.nut',
+    edits: [{ find: 'find-import.nut', replace: 'replace-import.nut' }, { find: 'find-entry.nut', replace: 'replace-entry.nut' }],
+  }],
+}, null, 2) + '\n');
+writeText(join(out, 'client/gui-patches/panel-menu/find-import.nut'),
+  'from "%scripts/onlineShop/url.nut" import openUrlByObj\n');
+writeText(join(out, 'client/gui-patches/panel-menu/replace-import.nut'),
+  'from "%scripts/onlineShop/url.nut" import openUrlByObj, openUrl\n');
+writeText(join(out, 'client/gui-patches/panel-menu/find-entry.nut'), '  DEBUG_PS4_SHOP_DATA = {\n');
+writeText(join(out, 'client/gui-patches/panel-menu/replace-entry.nut'),
+  '  UACT_PANEL = {\n'
+  + '    text = @() "#mainmenu/unitedActionPanel"\n'
+  + '    onClickFunc = @(_obj, _handler) openUrl("' + PANEL_URL + '", false, false)\n'
+  + '    isHidden = @(...) !isInMenu.get()\n'
+  + '  }\n'
+  + '  DEBUG_PS4_SHOP_DATA = {\n');
+
+writeText(join(out, 'client/gui-patches/panel-menu-sections/patch.jsonc'), JSON.stringify({
+  id: 'united-action/panel-menu-sections',
+  title: 'List the panel button in the help menu',
+  features: [],
+  variants: [{
+    written_for: '2.61.0.66',
+    file: 'scripts/mainmenu/topmenusectionsconfigs.nut',
+    edits: [{ find: 'find.nut', replace: 'replace.nut' }],
+  }],
+}, null, 2) + '\n');
+writeText(join(out, 'client/gui-patches/panel-menu-sections/find.nut'),
+  '        buttonsList.SUPPORT\n        buttonsList.DEBUG_URL\n');
+writeText(join(out, 'client/gui-patches/panel-menu-sections/replace.nut'),
+  '        buttonsList.SUPPORT\n        buttonsList.UACT_PANEL\n        buttonsList.DEBUG_URL\n');
+
+const atlases = readArchive(readFileSync(resolveAtlasesPath(game)));
+let icons = 0;
+for (const vehicle of vehicles) {
+  const base = ('gameuiskin/' + vehicle.id + '_ico').toLowerCase();
+  for (const ext of ['.svg', '.avif', '.png']) {
+    const source = atlases.files.get(base + ext);
+    if (!source) continue;
+    const target = join(out, 'assets', 'icons', vehicle.id.toLowerCase() + ext);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, source);
+    icons += 1;
+    break;
+  }
+}
+stats.icons = icons;
+
+const names = {};
+for (const vehicle of vehicles) {
+  const name = vehicle.names.shop || vehicle.names.full;
+  if (name) names[vehicle.id] = name;
+}
+writeText(join(out, 'assets', 'names.json'), JSON.stringify(names));
+
+const countries = {};
+for (const [key, row] of countryCsv.rows) {
+  if (!key.startsWith('country_')) continue;
+  countries[key] = {
+    en: clean(row[EN_COL]) || key,
+    zh: clean((ZH_COL >= 0 ? row[ZH_COL] : '') || (HZH_COL >= 0 ? row[HZH_COL] : '')) || key,
+  };
+}
+writeText(join(out, 'assets', 'countries.json'), JSON.stringify(countries));
+
+console.log(JSON.stringify(stats, null, 2));
+
+// ------------------------------------------------------------------ helpers
+
+function rankPatch() {
+  return [
+    '// Rank gate table and country list entries for the branch: a country missing from either is a',
+    '// null lookup the shop walks into when the branch is opened.',
+    '"@override:needBuyToOpenNextInEra" {',
+    '  "@clone:country_usa->country_un" {}',
+    '}',
+    '"@override:country" {',
+    '  c:t = "country_un"',
+    '}',
+    '',
+  ].join('\n');
+}
+
+function shopPatch(list) {
+  const lines = [
+    '// United Action branch: stock vehicles re-listed under a new top-level country block.',
+    '// Generated by tools/generate.mjs.',
+    'country_un {',
+  ];
+  const byBranch = new Map();
+  for (const vehicle of list) {
+    if (!byBranch.has(vehicle.branch)) byBranch.set(vehicle.branch, []);
+    byBranch.get(vehicle.branch).push(vehicle);
+  }
+  for (const branch of BRANCH_ORDER) {
+    const entries = byBranch.get(branch);
+    if (!entries) continue;
+    lines.push('  ' + branch + ' {');
+    const byClass = new Map();
+    for (const vehicle of entries) {
+      if (!byClass.has(vehicle.unitClass)) byClass.set(vehicle.unitClass, []);
+      byClass.get(vehicle.unitClass).push(vehicle);
+    }
+    for (const className of [...byClass.keys()].sort(compareClass)) {
+      lines.push('    range {');
+      for (const vehicle of byClass.get(className)) {
+        lines.push('      ' + vehicle.id + ' {');
+        lines.push('        rank:i = ' + vehicle.rank);
+        lines.push('        reqAir:t = ""');
+        lines.push('      }');
+      }
+      lines.push('    }');
+    }
+    lines.push('  }');
+  }
+  lines.push('}');
+  return lines.join('\n') + '\n';
+}
+
+function guiFlagPatch() {
+  return [
+    '// Register the United Action flag in the texture preset table used for country icons.',
+    '"@override:texture_presets" {',
+    '  "@override:default" {',
+    '    country_un:t = "' + FLAG_ASSET + '"',
+    '  }',
+    '}',
+    '',
+  ].join('\n');
+}
+
+function menuCsvPatch() {
+  const header = WIDE
+    ? '"<ID|readonly|noverify>";"<English>";"<Chinese>";"<HChinese>"'
+    : '"<ID|readonly|noverify>";"<English>";"<Chinese>"';
+  const row = WIDE
+    ? ['"mainmenu/unitedActionPanel"', '"United Action Panel"', '"联合行动面板"', '"聯合行動面板"']
+    : ['"mainmenu/unitedActionPanel"', '"United Action Panel"', '"联合行动面板"'];
+  return header + '\n' + row.join(';') + '\n';
+}
+
+function countryCsvPatch() {
+  const header = WIDE
+    ? '"<ID|readonly|noverify>";"<English>";"<Chinese>";"<HChinese>"'
+    : '"<ID|readonly|noverify>";"<English>";"<Chinese>"';
+  const row = WIDE
+    ? ['"country_un"', '"United Action"', '"联合行动"', '"聯合行動"']
+    : ['"country_un"', '"United Action"', '"联合行动"'];
+  return header + '\n' + row.join(';') + '\n';
+}
+
+function compareClass(a, b) {
+  const ia = CLASS_ORDER.indexOf(a);
+  const ib = CLASS_ORDER.indexOf(b);
+  return (ia < 0 ? CLASS_ORDER.length : ia) - (ib < 0 ? CLASS_ORDER.length : ib);
+}
+
+function unitModelPath(id, branch) {
+  const type = branch === 'army' ? 'tank' : branch === 'aviation' ? 'aircraft' : branch === 'helicopters' ? 'helicopter' : branch === 'ships' ? 'ship' : 'boat';
+  const name = id.toLowerCase() + '.blk';
+  for (const folder of UNIT_FOLDERS[type] ?? []) {
+    const path = folder + name;
+    if (acesArchive.files.has(path)) return path;
+  }
+  return undefined;
+}
+
+function resolveGame(input) {
+  const stock = join(input, 'wtoffline', 'stock');
+  if (existsSync(join(stock, 'char.vromfs.bin'))) return stock;
+  if (existsSync(join(input, 'char.vromfs.bin'))) return input;
+  throw new Error('no char.vromfs.bin under ' + input + ' or ' + stock);
+}
+
+function resolveAtlasesPath(base) {
+  const candidates = [base, join(base, '..'), join(base, '..', '..')].map((dir) => join(dir, ATLASES));
+  const found = candidates.find((path) => existsSync(path));
+  if (!found) throw new Error('cannot find ' + ATLASES + ' near ' + base);
+  return found;
+}
+
+function sharedNames(archive) {
+  const dictionary = [...archive.files.entries()].find(([path]) => path.endsWith('.dict'))?.[1];
+  const names = archive.files.has(NAME_MAP_PATH) ? parseSharedNameMap(getFile(archive, NAME_MAP_PATH), dictionary).names : [];
+  return { names, dictionary };
+}
+
+function textFile(archive, path) {
+  const file = archive.files.get(path);
+  if (!file) throw new Error('the lang pack has no ' + path);
+  return Buffer.from(file).toString('utf8');
+}
+
+function parseCsv(text) {
+  const lines = text.split(/\r?\n/);
+  const rows = new Map();
+  for (let i = 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!line || !line.startsWith('"')) continue;
+    const semi = line.indexOf(';');
+    if (semi <= 2) continue;
+    rows.set(line.slice(1, semi - 1), splitCsvLine(line));
+  }
+  return { header: splitCsvLine(lines[0] || ''), rows };
+}
+
+function splitCsvLine(line) {
+  const fields = [];
+  let current = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (quoted && line[i + 1] === '"') { current += '"'; i += 1; } else quoted = !quoted;
+    } else if (ch === ';' && !quoted) { fields.push(current); current = ''; }
+    else current += ch;
+  }
+  fields.push(current);
+  return fields;
+}
+
+function clean(value) { return stripGlyphs((value || '').replace(/\u200b/g, '').trim()); }
+
+/** Gaijin prefixes shared vehicle names with U+2417 (the nation glyph). */
+function stripGlyphs(value) { return String(value).replace(/[\u2417\u200b]/g, '').trim(); }
+
+function localizedName(id, suffix) {
+  const row = unitsCsv.rows.get(id + suffix);
+  if (!row) return undefined;
+  const en = clean(row[EN_COL]) || id;
+  const zh = clean((ZH_COL >= 0 ? row[ZH_COL] : '') || (HZH_COL >= 0 ? row[HZH_COL] : '')) || en;
+  return { en: stripGlyphs(en), zh: stripGlyphs(zh) };
+}
+
+function intParam(block, name) {
+  const param = block.params.find((entry) => entry.name === name);
+  return param && param.value.type === 'int' ? param.value.value : undefined;
+}
+
+function stringParam(block, name) {
+  const param = block.params.find((entry) => entry.name === name);
+  return param && param.value.type === 'string' ? param.value.value : undefined;
+}
+
+function writeText(path, text) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text, 'utf8');
+}

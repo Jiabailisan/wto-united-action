@@ -1,0 +1,207 @@
+#!/usr/bin/env node
+/**
+ * Self-check for wto-united-action. Zero dependencies: the BLK/vromfs readers are vendored under
+ * tools/lib, so this runs anywhere Node 24 is installed.
+ *
+ *   node tools/self-check.mjs                       structural + server checks
+ *   node tools/self-check.mjs --game "<client dir>"  also match every GUI patch fragment against
+ *                                                  the client's own scripts and the vehicle list
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { decodeBlk, parseSharedNameMap } from './lib/blk/src/index.ts';
+import { readArchive, getFile, NAME_MAP_PATH } from './lib/vromfs/src/index.ts';
+
+const args = new Map();
+for (let i = 2; i < process.argv.length; i += 2) args.set(process.argv[i], process.argv[i + 1]);
+const modDir = resolve(args.get('--mod') ?? join(dirname(fileURLToPath(import.meta.url)), '..'));
+const gameArg = args.get('--game');
+
+const problems = [];
+const report = (ok, label, detail) => {
+  console.log((ok ? '  ok   ' : '  FAIL ') + label + (detail ? ' :: ' + detail : ''));
+  if (!ok) problems.push(label);
+};
+const read = (relative) => {
+  try { return readFileSync(join(modDir, relative), 'utf8'); } catch { return ''; }
+};
+const fragment = (dir, name) => read(join('client', 'gui-patches', dir, name)).replace(/\r\n/g, '\n').trimEnd();
+const matchesOnce = (haystack, needle) => needle.length > 0 && haystack.replace(/\r\n/g, '\n').split(needle).length - 1 === 1;
+
+console.log('mod folder: ' + modDir);
+
+// ------------------------------------------------------------------ manifest & generated data
+report(read('mod.jsonc').includes('"id": "jiabailisan.united-action"'), 'mod.jsonc id');
+report(read('server/index.ts').length > 0, 'server/index.ts');
+report(read('server/panel.html').includes('I18N') && read('server/panel.html').includes('ua-lang'), 'server/panel.html (bilingual)');
+report(read('client/packs/char.vromfs.bin/config/shop.blk.patch.blk').includes('country_un {'), 'client data generated', read('client/packs/char.vromfs.bin/config/shop.blk.patch.blk') ? '' : 'run: node tools/generate.mjs --game "<client>" --out .');
+report(read('client/packs/char.vromfs.bin/config/rank.blk.patch.blk').includes('country_un'), 'rank gates patch');
+report(read('client/packs/aces.vromfs.bin/config/gui.blk.patch.blk').includes('country_un'), 'flag preset patch');
+report(read('client/packs/lang.vromfs.bin/lang/_common_languages.csv.patch.csv').includes('联合行动'), 'country name patch');
+report(read('client/packs/lang.vromfs.bin/lang/menu.csv.patch.csv').includes('unitedActionPanel'), 'menu label patch');
+report(existsSync(join(modDir, 'client/packs/ui/atlases.vromfs.bin/gameuiskin/flag_invisible.svg')), 'flag art');
+for (const dir of ['un-flag-icon', 'flag-fallback', 'panel-menu', 'panel-menu-sections']) {
+  report(existsSync(join(modDir, 'client/gui-patches', dir, 'patch.jsonc')), 'gui patch ' + dir);
+}
+report(existsSync(join(modDir, 'assets', 'icons')), 'panel icons');
+report(existsSync(join(modDir, 'assets', 'names.json')), 'panel names');
+report(existsSync(join(modDir, 'assets', 'countries.json')), 'panel countries');
+
+// ------------------------------------------------------------------ client scripts
+if (gameArg) {
+  const game = existsSync(join(gameArg, 'wtoffline/stock/char.vromfs.bin')) ? join(gameArg, 'wtoffline/stock') : gameArg;
+  const char = readArchive(readFileSync(join(game, 'char.vromfs.bin')));
+  const gui = readArchive(readFileSync(join(game, 'gui.vromfs.bin')));
+  const script = (pack, path) => Buffer.from(getFile(pack, path)).toString('utf8');
+  const checks = [
+    ['un-flag-icon', 'scripts/slotbar/slotbarwidget.nut', 'find.nut'],
+    ['flag-fallback', 'scripts/options/countryflagspreset.nut', 'find.nut'],
+    ['panel-menu', 'scripts/mainmenu/topmenubuttonsconfigs.nut', 'find-entry.nut'],
+    ['panel-menu', 'scripts/mainmenu/topmenubuttonsconfigs.nut', 'find-import.nut'],
+    ['panel-menu-sections', 'scripts/mainmenu/topmenusectionsconfigs.nut', 'find.nut'],
+  ];
+  for (const [dir, path, frag] of checks) {
+    report(matchesOnce(script(gui, path), fragment(dir, frag)), 'fragment ' + dir + '/' + frag + ' matches ' + path.split('/').pop());
+  }
+  const wpcost = decodeBlk(getFile(char, 'config/wpcost.blk'), sharedNames(char));
+  const listed = [...read('client/packs/char.vromfs.bin/config/shop.blk.patch.blk').matchAll(/^ {6}([a-z0-9_]+) \{$/gm)].map((m) => m[1]);
+  const known = new Set(wpcost.blocks.map((block) => block.name));
+  const missing = listed.filter((id) => !known.has(id));
+  report(missing.length === 0, 'every tree entry exists in wpcost.blk', missing.slice(0, 5).join(','));
+}
+
+// ------------------------------------------------------------------ server behaviour
+const server = await import(pathToFileURL(join(modDir, 'server/index.ts')).href);
+const stores = new Map();
+const routes = new Map();
+let datasetsHook, refreshHook;
+server.default.setup({
+  modDir,
+  logger: { info() {}, warn() {} },
+  storage: {
+    forPlayer(userId) {
+      if (!stores.has(userId)) stores.set(userId, { value: undefined });
+      const slot = stores.get(userId);
+      return { read: () => slot.value, write: (value) => { slot.value = value; } };
+    },
+  },
+  hooks: {
+    onDatasetsLoaded(fn) { datasetsHook = fn; },
+    profile: { onRefresh(fn) { refreshHook = fn; } },
+  },
+  routes: { http: { register(path, fn) { routes.set(path, fn); } } },
+});
+report(['/panel', '/api/vehicles', '/api/lineup', '/api/countries', '/api/names', '/flag.svg', '/icon/*'].every((path) => routes.has(path)), 'http routes');
+
+const profileOf = (owned) => ({
+  name: 'profile',
+  params: [],
+  blocks: [{ name: 'hangar', params: [], blocks: owned.map((name) => ({ name, params: [], blocks: [] })) }],
+});
+datasetsHook({ vehicles: [
+  { name: 'us_m2a4', rank: 1, unitClass: 'exp_tank', country: 'country_usa' },
+  { name: 'us_f2a', rank: 1, unitClass: 'exp_fighter', country: 'country_usa' },
+  { name: 'jp_type_11', rank: 2, unitClass: 'exp_naval_ferry_barge', country: 'country_japan' },
+] });
+
+const lineupRoute = routes.get('/api/lineup');
+const post = (vehicles, body) => JSON.parse(lineupRoute({ method: 'POST', path: '/api/lineup', query: {}, body: body ?? JSON.stringify({ vehicles }) }).body);
+
+const profileA = profileOf(['us_m2a4']);
+const profileB = profileOf(['us_f2a']);
+const profileD = profileOf(['us_m2a4', 'us_f2a']);
+
+// The panel acts for the player whose profile was read last, so refresh before each save.
+refreshHook(profileA, 'user-a');
+report(post(['us_m2a4']).vehicles.join() === 'us_m2a4', 'player A saves their own vehicle');
+refreshHook(profileB, 'user-b');
+report(post(['us_f2a']).vehicles.join() === 'us_f2a', 'player B saves a different vehicle');
+report(JSON.stringify(stores.get('user-a').value.vehicles) === JSON.stringify(['us_m2a4']), 'storage is per player (A)', JSON.stringify(stores.get('user-a').value));
+report(JSON.stringify(stores.get('user-b').value.vehicles) === JSON.stringify(['us_f2a']), 'storage is per player (B)', JSON.stringify(stores.get('user-b').value));
+
+const crewsA = profileA.blocks.find((block) => block.name === 'crews');
+report((crewsA?.blocks ?? []).length === 10, 'ten crew slots created');
+report((crewsA?.blocks ?? []).every((crew) => crew.params.some((p) => p.name === 'country' && p.value.value === 'country_un')), 'slots belong to country_un');
+refreshHook(profileA, 'user-a');
+const slotOf = (profile) => profile.blocks.find((b) => b.name === 'crews').blocks[0].blocks.find((b) => b.name === 'aircrafts');
+const currentOf = (profile) => (slotOf(profile).params.find((p) => p.name === 'current') || {}).value;
+report(currentOf(profileA) && currentOf(profileA).value === 'us_m2a4', "slot 1 holds A vehicle", JSON.stringify(currentOf(profileA)));
+report(currentOf(profileA).value !== 'us_f2a', "B vehicle does not leak into A");
+
+// Switching the slot never loses training history.
+refreshHook(profileD, 'user-d');
+post(['us_m2a4']);
+refreshHook(profileD, 'user-d');
+post(['us_f2a']);
+refreshHook(profileD, 'user-d');
+post(['us_m2a4']);
+refreshHook(profileD, 'user-d');
+const trainedD = slotOf(profileD).params.filter((p) => p.name === 'trained').map((p) => p.value.value);
+report(trainedD.includes('us_m2a4') && trainedD.includes('us_f2a'), 'training history is preserved', JSON.stringify(trainedD));
+
+// the panel names its account, so a profile read for another one cannot hijack the write
+report(routes.has('/api/session'), 'session route');
+const call = (query, body) => JSON.parse(lineupRoute({ method: 'POST', path: '/api/lineup', query: query || {}, body: body ?? JSON.stringify({ vehicles: ['us_m2a4'] }) }).body);
+refreshHook(profileB, 'user-b');
+report(call({ player: 'user-a' }).vehicles.join() === 'us_m2a4', 'explicit player wins over the last read profile');
+report(JSON.stringify(stores.get('user-b').value.vehicles) === JSON.stringify(['us_f2a']), 'the active player stays untouched', JSON.stringify(stores.get('user-b').value));
+report(call({ player: 'ghost' }).error === 'NO_PROFILE', 'unknown player is rejected');
+const gotA = JSON.parse(lineupRoute({ method: 'GET', path: '/api/lineup', query: { player: 'user-a' } }).body);
+report(gotA.player === 'user-a' && gotA.vehicles.join() === 'us_m2a4', 'GET honours the named player');
+const errBody = JSON.parse(lineupRoute({ method: 'POST', path: '/api/lineup', query: { player: 'ghost' }, body: '{}' }).body);
+report(errBody.ok === false && !('vehicles' in errBody), 'error payload carries no vehicles array');
+
+// ownership must follow the same account as the line-up
+const vehiclesFor = (query) => JSON.parse(routes.get('/api/vehicles')({ method: 'GET', path: '/api/vehicles', query: query || {} }).body);
+const vhA = vehiclesFor({ player: 'user-a' });
+report(vhA.player === 'user-a' && vhA.vehicles.find((v) => v.name === 'us_m2a4').owned === true
+  && vhA.vehicles.find((v) => v.name === 'us_f2a').owned === false, 'ownership follows the named player');
+const vhB = vehiclesFor({ player: 'user-b' });
+report(vhB.vehicles.find((v) => v.name === 'us_f2a').owned === true, 'the other account keeps its own ownership');
+const sessionBody = JSON.parse(routes.get('/api/session')({ method: 'GET', path: '/api/session', query: {} }).body);
+report(sessionBody.players.indexOf('user-a') >= 0 && sessionBody.players.indexOf('user-b') >= 0, 'session lists every read profile', JSON.stringify(sessionBody.players));
+
+// crew ids avoid archived slots
+const archived = profileOf([]);
+archived.blocks.push({ name: 'crews', params: [], blocks: [{ name: 'c0', params: [{ name: 'country', value: { type: 'string', value: 'country_usa' } }], blocks: [] }] });
+archived.blocks.push({ name: 'wtoClosedCrews', params: [], blocks: [{ name: 'c1', params: [{ name: 'country', value: { type: 'string', value: 'country_usa' } }], blocks: [] }] });
+refreshHook(archived, 'user-c');
+const archivedCrews = archived.blocks.find((block) => block.name === 'crews').blocks.map((entry) => entry.name);
+report(!archivedCrews.includes('c1') && archivedCrews.includes('c2'), 'new crew ids skip archived slots', archivedCrews.join(','));
+
+// icon can be requested without an extension
+const icon = routes.get('/icon/*')({ method: 'GET', path: '/mods/jiabailisan.united-action/icon/us_m2a4', query: {} });
+report(icon.status === 200, 'icon resolves without an extension', String(icon.status));
+
+// malformed bodies
+report(JSON.parse(lineupRoute({ method: 'POST', path: '/api/lineup', query: {}, body: 'null' }).body).error === 'BAD_REQUEST', 'null body rejected');
+report(JSON.parse(lineupRoute({ method: 'POST', path: '/api/lineup', query: {}, body: '{' }).body).error === 'BAD_JSON', 'broken json rejected');
+
+// coastal classes map to the boats branch
+const catalogue = JSON.parse(routes.get('/api/vehicles')({ method: 'GET', path: '/api/vehicles', query: {} }).body);
+report(catalogue.vehicles.find((v) => v.name === 'jp_type_11')?.branch === 'boats', 'coastal classes map to boats');
+
+// panel state machine (account switching, drafts, stale responses) runs in its own process
+const panelCheck = join(dirname(fileURLToPath(import.meta.url)), 'panel-check.mjs');
+if (existsSync(panelCheck)) {
+  try {
+    execFileSync(process.execPath, [panelCheck], { stdio: 'pipe' });
+    report(true, 'panel state machine');
+  } catch {
+    report(false, 'panel state machine', 'run node tools/panel-check.mjs to see the details');
+  }
+}
+
+if (problems.length > 0) {
+  console.log('\n' + problems.length + ' problem(s)');
+  process.exit(1);
+}
+console.log('\nself-check passed');
+
+function sharedNames(archive) {
+  const dictionary = [...archive.files.entries()].find(([path]) => path.endsWith('.dict'))?.[1];
+  const names = archive.files.has(NAME_MAP_PATH) ? parseSharedNameMap(getFile(archive, NAME_MAP_PATH), dictionary).names : [];
+  return { names, dictionary };
+}

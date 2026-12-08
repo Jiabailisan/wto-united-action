@@ -1,0 +1,18 @@
+// United Action: a new country branch that re-lists stock vehicles, plus a graphical web panel
+// that builds one line-up out of vehicles from every nation.
+{
+  "format": 1,
+  "id": "jiabailisan.united-action",
+  "name": {
+    "zh-CN": "联合行动（全国别载具队列）",
+    "en": "United Action (cross-nation line-up)"
+  },
+  "version": "1.0.0",
+  "author": "Jiabailisan",
+  "description": {
+    "zh-CN": "新增「联合行动」系别页签，并通过图形化网页面板进行编辑，将不同系的载具加入到统一队列中。",
+    "en": "Adds a United Action country branch and edits it through a graphical web panel, putting vehicles from every nation into one line-up."
+  },
+  "api_version": "0.1-experimental",
+  "game_versions": ["2.61.0.*"]
+}

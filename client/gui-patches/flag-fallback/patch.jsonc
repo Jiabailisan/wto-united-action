@@ -1,0 +1,17 @@
+{
+  "id": "united-action/flag-fallback",
+  "title": "Seed the country flag preset so the branch always has an icon",
+  "features": [],
+  "variants": [
+    {
+      "written_for": "2.61.0.66",
+      "file": "scripts/options/countryflagspreset.nut",
+      "edits": [
+        {
+          "find": "find.nut",
+          "replace": "replace.nut"
+        }
+      ]
+    }
+  ]
+}

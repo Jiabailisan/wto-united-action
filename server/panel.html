@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>联合行动队列</title>
+<style>
+:root{--bg:#0f141a;--card:#171f29;--line:#26313e;--txt:#dfe6ee;--dim:#8b98a8;--ok:#4f9d72;--sel:#2f6f4f;--warn:#b8873f}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--txt)}
+header{padding:12px 22px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);z-index:5}
+h1{font-size:16px;margin:0;font-weight:600;display:flex;align-items:center;gap:8px}
+h1 img{height:22px}
+#slots{display:flex;gap:8px;flex-wrap:wrap}
+.slot{width:90px;height:68px;border:1px dashed var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--dim);font-size:11px;cursor:pointer;overflow:hidden;background:#12181f}
+.slot.filled{border-style:solid;border-color:var(--sel);color:var(--txt)}
+.slot img{height:30px;max-width:78px;object-fit:contain}
+.slot span{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bar{display:flex;gap:10px;align-items:center;padding:10px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+input[type=search]{width:240px;padding:7px 10px;border-radius:7px;border:1px solid var(--line);background:#12181f;color:var(--txt)}
+select{padding:7px 8px;border-radius:7px;border:1px solid var(--line);background:#12181f;color:var(--txt);max-width:200px}
+button{padding:7px 14px;border-radius:7px;border:1px solid var(--line);background:#1d2733;color:var(--txt);cursor:pointer}
+button.on{background:var(--sel);border-color:#3f8d67}
+button.primary{background:var(--ok);border-color:#3f8d67;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+#msg{color:#7fd1a0;font-size:12px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;padding:14px 22px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:3px;cursor:pointer;position:relative;min-height:104px}
+.card:hover{border-color:#3d4f63}
+.card.sel{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok) inset}
+.card.locked{opacity:.42;cursor:not-allowed}
+.card img{height:48px;object-fit:contain}
+.card .n{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .m{font-size:11px;color:var(--dim);display:flex;justify-content:space-between;gap:6px}
+.badge{position:absolute;right:6px;top:6px;background:var(--ok);color:#08130d;border-radius:10px;font-size:11px;padding:0 6px;font-weight:700}
+.tag{position:absolute;right:6px;top:6px;border-radius:9px;font-size:10px;padding:0 5px;color:#1a1206;background:var(--warn)}
+#account{color:var(--dim);font-size:12px}
+</style></head><body>
+<header>
+  <h1><img src="/mods/jiabailisan.united-action/flag.svg" alt=""><span id="title"></span></h1>
+  <div id="slots"></div>
+  <button class="primary" id="save"></button>
+  <button id="reload"></button>
+  <button id="lang"></button>
+  <select id="accountSel" hidden></select>
+  <span id="account"></span>
+  <span id="msg"></span>
+</header>
+<div id="bar">
+  <input type="search" id="q">
+  <select id="country"></select>
+  <select id="rank"></select>
+  <button data-b="all" class="on"></button>
+  <button data-b="army"></button>
+  <button data-b="aviation"></button>
+  <button data-b="helicopters"></button>
+  <button data-b="ships"></button>
+  <button data-b="boats"></button>
+  <button id="clear"></button>
+  <span id="count" style="color:var(--dim);font-size:12px"></span>
+</div>
+<div id="grid"></div>
+<script>
+var API = '/mods/jiabailisan.united-action/api/';
+var SLOTS = 10;
+var I18N = {
+  zh: {
+    title: '联合行动队列',
+    save: '保存到档案',
+    reload: '刷新',
+    search: '搜索载具名 / ID / 类型',
+    allCountries: '全部国家', allRanks: '全部级别', allBranches: '全部军种',
+    army: '陆军', aviation: '空军', helicopters: '直升机', ships: '海军', boats: '近岸',
+    clear: '清空', chooseAccount: '选择账号…',
+    account: function (id) { return '账号：' + id; },
+    count: function (shown, total, owned) { return '显示 ' + shown + ' / ' + total + ' 辆（已拥有 ' + owned + '）'; },
+    saved: function (n) { return '已保存 ' + n + ' 辆，回机库重进一次生效'; },
+    failed: function (code) { return '保存失败：' + code; },
+    unowned: '未拥有', unownedHint: '这辆还没有获得，先研发/购买后才能进队列',
+    draft: '有未保存的改动，已保留当前选择',
+    limit: '最多 ' + SLOTS + ' 辆',
+    errors: { NO_CATALOGUE: '服务器还没读到大名单，进一次机库再保存', NO_PROFILE: '还没读到你的档案，先进入一次游戏', NO_ACCOUNT: '检测到多个账号，请先在标题栏选择要编辑的账号', LOADING: '正在加载该账号的队列，请稍候', BAD_JSON: '请求格式错误', BAD_REQUEST: '缺少 vehicles 列表', NETWORK: '无法连接本地服务器' }
+  },
+  en: {
+    title: 'United Action line-up',
+    save: 'Save to profile',
+    reload: 'Refresh',
+    search: 'Search name / ID / class',
+    allCountries: 'All countries', allRanks: 'All ranks', allBranches: 'All branches',
+    army: 'Ground', aviation: 'Aviation', helicopters: 'Helicopters', ships: 'Bluewater', boats: 'Coastal',
+    clear: 'Clear', chooseAccount: 'Choose account…',
+    account: function (id) { return 'account: ' + id; },
+    count: function (shown, total, owned) { return shown + ' / ' + total + ' shown (' + owned + ' owned)'; },
+    saved: function (n) { return n + ' saved - re-enter the hangar to apply'; },
+    failed: function (code) { return 'Save failed: ' + code; },
+    unowned: 'Not owned', unownedHint: 'You do not own this vehicle yet - research or buy it first',
+    draft: 'Unsaved changes kept',
+    limit: SLOTS + ' vehicles at most',
+    errors: { NO_CATALOGUE: 'The server has not loaded the vehicle list yet - enter the hangar once', NO_PROFILE: 'No profile read yet - enter the game once', NO_ACCOUNT: 'More than one account found: pick the one to edit in the header', LOADING: 'Loading this account line-up, please wait', BAD_JSON: 'Malformed request', BAD_REQUEST: 'vehicles[] is required', NETWORK: 'Cannot reach the local server' }
+  }
+};
+var lang = localStorage.getItem('ua-lang') || ((navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en');
+var all = [], names = {}, countries = {}, chosen = [], branch = 'all', filtered = [], shown = 0, PAGE = 300;
+var player = localStorage.getItem('ua-player') || null;
+var players = [], revision = 0, dirty = false, requestSeq = 0, saveSeq = 0;
+// Incremented whenever `chosen` changes (edit, load, save, account switch): a read that started
+// before such a change must never be applied afterwards.
+var chosenSeq = 0;
+// The target account's line-up must be on screen before it may be submitted: otherwise a switch
+// followed by an early click would save an empty list over the other account's queue.
+var lineupLoaded = false;
+
+function t(key) { return I18N[lang][key]; }
+function $(id) { return document.getElementById(id); }
+function icon(id) { return '/mods/jiabailisan.united-action/icon/' + id; }
+function pick(entry, fallback) {
+  if (!entry) return fallback;
+  return (lang === 'zh' ? (entry.zh || entry.en) : (entry.en || entry.zh)) || fallback;
+}
+function vehicleLabel(v) { return pick(names[v.name], v.name); }
+function countryLabel(id) { return pick(countries[id], String(id || '').replace('country_', '')); }
+function withPlayer(path) { return API + path + (player ? '?player=' + encodeURIComponent(player) : ''); }
+
+var slotEls = [];
+for (var i = 0; i < SLOTS; i++) {
+  var el = document.createElement('div');
+  el.className = 'slot';
+  el.setAttribute('data-i', String(i));
+  el.onclick = function () {
+    var n = Number(this.getAttribute('data-i'));
+    if (!chosen[n]) return;
+    chosen.splice(n, 1);
+    revision += 1;
+    chosenSeq += 1;
+    dirty = true;
+    refreshSelectionMarks();
+  };
+  $('slots').appendChild(el);
+  slotEls.push(el);
+}
+
+function applyStaticText() {
+  document.title = t('title');
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  $('title').textContent = t('title');
+  $('save').textContent = t('save');
+  $('reload').textContent = t('reload');
+  $('clear').textContent = t('clear');
+  $('q').placeholder = t('search');
+  $('lang').textContent = lang === 'zh' ? 'EN' : '中文';
+  $('account').textContent = player ? t('account')(player) : '';
+  $('save').disabled = !player || !lineupLoaded;
+  Array.prototype.forEach.call(document.querySelectorAll('#bar button[data-b]'), function (b) {
+    var key = b.getAttribute('data-b');
+    b.textContent = key === 'all' ? t('allBranches') : t(key);
+  });
+  renderAccountPicker();
+  rebuildSelects();
+}
+
+function renderAccountPicker() {
+  var sel = $('accountSel');
+  if (players.length > 1) {
+    sel.hidden = false;
+    var options = ['<option value="">' + t('chooseAccount') + '</option>'];
+    for (var i = 0; i < players.length; i++) {
+      options.push('<option value="' + players[i] + '"' + (players[i] === player ? ' selected' : '') + '>' + players[i] + '</option>');
+    }
+    sel.innerHTML = options.join('');
+  } else {
+    sel.hidden = true;
+    sel.innerHTML = '';
+  }
+}
+
+function rebuildSelects() {
+  var countrySel = $('country'), rankSel = $('rank'), keepC = countrySel.value, keepR = rankSel.value;
+  countrySel.innerHTML = '<option value="all">' + t('allCountries') + '</option>';
+  rankSel.innerHTML = '<option value="0">' + t('allRanks') + '</option>';
+  var seenCountry = {}, seenRank = {};
+  for (var i = 0; i < all.length; i++) {
+    var c = all[i].country;
+    if (c && !seenCountry[c]) { seenCountry[c] = true; var o = document.createElement('option'); o.value = c; o.textContent = countryLabel(c); countrySel.appendChild(o); }
+    if (all[i].rank > 0) seenRank[all[i].rank] = true;
+  }
+  for (var r = 1; r <= 9; r++) if (seenRank[r]) { var ro = document.createElement('option'); ro.value = String(r); ro.textContent = 'R' + r; rankSel.appendChild(ro); }
+  countrySel.value = keepC && countrySel.querySelector('option[value="' + keepC + '"]') ? keepC : 'all';
+  rankSel.value = keepR && rankSel.querySelector('option[value="' + keepR + '"]') ? keepR : '0';
+}
+
+function renderSlots() {
+  slotEls.forEach(function (el, i) {
+    var v = null;
+    for (var k = 0; k < all.length; k++) if (all[k].name === chosen[i]) { v = all[k]; break; }
+    el.className = 'slot' + (v ? ' filled' : '');
+    el.innerHTML = v
+      ? '<img src="' + icon(v.name) + '" onerror="this.style.display=\'none\'"><span>' + vehicleLabel(v) + '</span>'
+      : '<span>' + (i + 1) + '</span>';
+  });
+}
+
+function cardHtml(v) {
+  var idx = chosen.indexOf(v.name);
+  var badge = idx >= 0 ? '<span class="badge">' + (idx + 1) + '</span>' : '';
+  var tag = !v.owned ? '<span class="tag">' + t('unowned') + '</span>' : '';
+  return '<div class="card' + (idx >= 0 ? ' sel' : '') + (v.owned ? '' : ' locked') + '" data-n="' + v.name + '" data-owned="' + (v.owned ? '1' : '0') + '">'
+    + badge + tag
+    + '<img loading="lazy" src="' + icon(v.name) + '" onerror="this.style.visibility=\'hidden\'">'
+    + '<div class="n">' + vehicleLabel(v) + '</div>'
+    + '<div class="m"><span>R' + v.rank + ' · ' + countryLabel(v.country) + '</span><span>' + String(v.unitClass).replace('exp_', '') + '</span></div></div>';
+}
+
+function renderMore() {
+  var next = filtered.slice(shown, shown + PAGE);
+  shown += next.length;
+  $('grid').insertAdjacentHTML('beforeend', next.map(cardHtml).join(''));
+  var owned = 0;
+  for (var i = 0; i < filtered.length; i++) if (filtered[i].owned) owned += 1;
+  $('count').textContent = t('count')(shown, filtered.length, owned);
+}
+
+function render() {
+  var q = $('q').value.trim().toLowerCase();
+  var country = $('country').value;
+  var rank = Number($('rank').value);
+  filtered = all.filter(function (v) {
+    if (branch !== 'all' && v.branch !== branch) return false;
+    if (country !== 'all' && v.country !== country) return false;
+    if (rank && v.rank !== rank) return false;
+    if (!q) return true;
+    var zh = names[v.name] && names[v.name].zh ? names[v.name].zh.toLowerCase() : '';
+    var en = names[v.name] && names[v.name].en ? names[v.name].en.toLowerCase() : '';
+    return v.name.toLowerCase().indexOf(q) >= 0 || zh.indexOf(q) >= 0 || en.indexOf(q) >= 0 || v.unitClass.toLowerCase().indexOf(q) >= 0;
+  });
+  shown = 0;
+  $('grid').innerHTML = '';
+  renderMore();
+  renderSlots();
+}
+
+function refreshSelectionMarks() {
+  Array.prototype.forEach.call(document.querySelectorAll('#grid .card'), function (card) {
+    var idx = chosen.indexOf(card.getAttribute('data-n'));
+    card.classList.toggle('sel', idx >= 0);
+    var badge = card.querySelector('.badge');
+    if (idx >= 0) {
+      if (!badge) { badge = document.createElement('span'); badge.className = 'badge'; card.appendChild(badge); }
+      badge.textContent = String(idx + 1);
+    } else if (badge) badge.remove();
+  });
+  renderSlots();
+}
+
+$('grid').addEventListener('click', function (e) {
+  var card = e.target.closest('.card');
+  if (!card) return;
+  if (card.getAttribute('data-owned') !== '1') { $('msg').textContent = t('unownedHint'); return; }
+  var name = card.getAttribute('data-n');
+  var i = chosen.indexOf(name);
+  if (i >= 0) chosen.splice(i, 1);
+  else if (chosen.length < SLOTS) chosen.push(name);
+  else { $('msg').textContent = t('limit'); return; }
+  revision += 1;
+  chosenSeq += 1;
+  dirty = true;
+  $('msg').textContent = '';
+  refreshSelectionMarks();
+});
+$('q').addEventListener('input', render);
+$('country').addEventListener('change', render);
+$('rank').addEventListener('change', render);
+Array.prototype.forEach.call(document.querySelectorAll('#bar button[data-b]'), function (b) {
+  b.onclick = function () {
+    branch = b.getAttribute('data-b');
+    Array.prototype.forEach.call(document.querySelectorAll('#bar button[data-b]'), function (x) { x.className = (x === b) ? 'on' : ''; });
+    render();
+  };
+});
+$('clear').onclick = function () { chosen = []; revision += 1; chosenSeq += 1; dirty = true; render(); };
+$('lang').onclick = function () {
+  lang = lang === 'zh' ? 'en' : 'zh';
+  localStorage.setItem('ua-lang', lang);
+  applyStaticText();
+  render();
+};
+$('accountSel').onchange = function () {
+  var picked = this.value;
+  if (!picked) return;
+  player = picked;
+  localStorage.setItem('ua-player', player);
+  // A different account is a fresh baseline: no draft, no loaded queue, and every in-flight
+  // request (load or save) for the old account becomes stale.
+  resetDraft();
+  applyStaticText();
+  loadData();
+};
+
+function api(path) {
+  return fetch(path).then(function (r) { return r.json().catch(function () { return {}; }); });
+}
+
+/** A different account is a fresh baseline: drop the draft and invalidate in-flight responses. */
+function resetDraft() {
+  chosen = [];
+  dirty = false;
+  lineupLoaded = false;
+  requestSeq += 1;
+  saveSeq += 1;
+  chosenSeq += 1;
+}
+
+/** Bind the account once: stored choice, single profile, or an explicit pick when several exist. */
+function resolveAccount(session) {
+  players = (session && Array.isArray(session.players)) ? session.players : [];
+  var previous = player;
+  if (!players.length) {
+    player = null;
+    if (previous !== null) resetDraft();
+    return false;
+  }
+  if (previous && players.indexOf(previous) >= 0) return true;
+  if (players.length === 1) {
+    player = players[0];
+    localStorage.setItem('ua-player', player);
+    if (previous !== player) resetDraft();
+    return true;
+  }
+  player = null;
+  if (previous !== null) resetDraft();
+  return false;
+}
+
+function loadData() {
+  var seq = ++requestSeq;
+  var playerAtRequest = player;
+  var startRevision = revision;
+  var startChosenSeq = chosenSeq;
+  var hadDraft = dirty;
+  return Promise.all([
+    api(withPlayer('vehicles')),
+    api(API + 'countries'),
+    api(API + 'names'),
+    player ? api(withPlayer('lineup')) : Promise.resolve(null)
+  ]).then(function (res) {
+    // A late answer for another account (or an older request) must not touch the current view.
+    if (seq !== requestSeq || playerAtRequest !== player) return;
+    all = (res[0] && res[0].vehicles) || [];
+    countries = res[1] || {};
+    names = res[2] || {};
+    // Adopt the server line-up only if the user did not edit while the request was in flight.
+    var loaded = !!(res[3] && Array.isArray(res[3].vehicles));
+    if (loaded) lineupLoaded = true;
+    // Apply only when the selection has not changed since the request left: a save or an edit in
+    // between bumped chosenSeq, and this answer is then stale even though its revision looks fine.
+    if (!hadDraft && revision === startRevision && !dirty && chosenSeq === startChosenSeq && loaded) {
+      chosen = res[3].vehicles.slice(0, SLOTS);
+      chosenSeq += 1;
+      dirty = false;
+    }
+    applyStaticText();
+    render();
+    if (!player) $('msg').textContent = players.length > 1 ? t('errors').NO_ACCOUNT : t('errors').NO_PROFILE;
+    else if (!lineupLoaded) $('msg').textContent = t('errors').LOADING;
+    else if (revision !== startRevision) $('msg').textContent = t('draft');
+  });
+}
+
+function refresh() {
+  return api(API + 'session').then(function (session) {
+    if (!resolveAccount(session)) {
+      applyStaticText();
+      $('msg').textContent = players.length > 1 ? t('errors').NO_ACCOUNT : t('errors').NO_PROFILE;
+      return null;
+    }
+    return loadData();
+  }).catch(function () {
+    $('msg').textContent = t('failed')(t('errors').NETWORK);
+  });
+}
+
+$('reload').onclick = refresh;
+var lastFocusRefresh = 0;
+window.addEventListener('focus', function () {
+  var now = Date.now();
+  if (now - lastFocusRefresh < 5000) return;
+  lastFocusRefresh = now;
+  refresh();
+});
+
+$('save').onclick = function () {
+  if (!player) { $('msg').textContent = t('failed')(t('errors').NO_PROFILE); return; }
+  if (!lineupLoaded) { $('msg').textContent = t('errors').LOADING; return; }
+  var savedRevision = revision;
+  var savedPlayer = player;
+  var mySave = ++saveSeq;
+  fetch(withPlayer('lineup'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ vehicles: chosen })
+  }).then(function (r) {
+    return r.json().catch(function () { return { ok: false, error: 'BAD_JSON' }; });
+  }).then(function (data) {
+    // A late answer for a previous account (or an older save) must never touch the current queue.
+    if (mySave !== saveSeq || savedPlayer !== player) return;
+    if (!data || data.ok !== true) {
+      var code = (data && data.error) || 'BAD_REQUEST';
+      $('msg').textContent = t('failed')(t('errors')[code] || code);
+      return;
+    }
+    if (revision === savedRevision) {
+      chosen = (Array.isArray(data.vehicles) ? data.vehicles : []).slice(0, SLOTS);
+      // Selection changed by the save: any read still in flight is now stale. revision stays
+      // monotonic so a later comparison cannot accidentally match an older value.
+      chosenSeq += 1;
+      dirty = false;
+      $('msg').textContent = t('saved')(chosen.length);
+    } else {
+      // Edits arrived while saving: deliver them to the server on the next save, keep them now.
+      $('msg').textContent = t('draft');
+    }
+    applyStaticText();
+    render();
+  }).catch(function () {
+    $('msg').textContent = t('failed')(t('errors').NETWORK);
+  });
+};
+
+refresh();
+</script></body></html>

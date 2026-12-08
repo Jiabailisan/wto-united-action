@@ -1,0 +1,17 @@
+{
+  "id": "united-action/flag-icon",
+  "title": "Use the United Action flag for its country tab",
+  "features": [],
+  "variants": [
+    {
+      "written_for": "2.61.0.66",
+      "file": "scripts/slotbar/slotbarwidget.nut",
+      "edits": [
+        {
+          "find": "find.nut",
+          "replace": "replace.nut"
+        }
+      ]
+    }
+  ]
+}
