@@ -8,7 +8,7 @@
  *                                                  the client's own scripts and the vehicle list
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { decodeBlk, parseSharedNameMap } from './lib/blk/src/index.ts';
@@ -45,7 +45,8 @@ report(existsSync(join(modDir, 'client/packs/ui/atlases.vromfs.bin/gameuiskin/fl
 for (const dir of ['un-flag-icon', 'flag-fallback', 'panel-menu', 'panel-menu-sections']) {
   report(existsSync(join(modDir, 'client/gui-patches', dir, 'patch.jsonc')), 'gui patch ' + dir);
 }
-report(existsSync(join(modDir, 'assets', 'icons')), 'panel icons');
+if (existsSync(join(modDir, 'assets', 'icons'))) report(true, 'panel icons');
+else console.log('  note  panel icons not generated yet (run tools/generate.mjs)');
 report(existsSync(join(modDir, 'assets', 'names.json')), 'panel names');
 report(existsSync(join(modDir, 'assets', 'countries.json')), 'panel countries');
 
@@ -171,9 +172,14 @@ refreshHook(archived, 'user-c');
 const archivedCrews = archived.blocks.find((block) => block.name === 'crews').blocks.map((entry) => entry.name);
 report(!archivedCrews.includes('c1') && archivedCrews.includes('c2'), 'new crew ids skip archived slots', archivedCrews.join(','));
 
-// icon can be requested without an extension
+// icon can be requested without an extension (the icon set itself is generated, so use a temp one)
+const iconDir = join(modDir, 'assets', 'icons');
+const tempIcon = join(iconDir, 'us_m2a4.svg');
+const madeIcon = !existsSync(tempIcon);
+if (madeIcon) { mkdirSync(iconDir, { recursive: true }); writeFileSync(tempIcon, '<svg/>'); }
 const icon = routes.get('/icon/*')({ method: 'GET', path: '/mods/jiabailisan.united-action/icon/us_m2a4', query: {} });
 report(icon.status === 200, 'icon resolves without an extension', String(icon.status));
+if (madeIcon) rmSync(tempIcon, { force: true });
 
 // malformed bodies
 report(JSON.parse(lineupRoute({ method: 'POST', path: '/api/lineup', query: {}, body: 'null' }).body).error === 'BAD_REQUEST', 'null body rejected');

@@ -1,5 +1,7 @@
 # WT-Offline 联合行动（全国别载具队列） / United Action
 
+[![checks](https://github.com/Jiabailisan/wto-united-action/actions/workflows/ci.yml/badge.svg)](https://github.com/Jiabailisan/wto-united-action/actions/workflows/ci.yml)
+
 - Mod ID: `jiabailisan.united-action`
 - Version: `1.0.0`
 - Author: `Jiabailisan`
