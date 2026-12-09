@@ -1,0 +1,17 @@
+{
+  "id": "united-action/crew-assign",
+  "title": "Let any owned vehicle join a United Action crew",
+  "features": [],
+  "variants": [
+    {
+      "written_for": "2.61.0.66",
+      "file": "scripts/unit/unit.nut",
+      "edits": [
+        {
+          "find": "find.nut",
+          "replace": "replace.nut"
+        }
+      ]
+    }
+  ]
+}

@@ -192,6 +192,30 @@ writeText(join(out, 'client/gui-patches/panel-menu/replace-entry.nut'),
   + '  }\n'
   + '  DEBUG_PS4_SHOP_DATA = {\n');
 
+// Presets, the slotbar and "assign to crew" all ask unit.canAssignToCrew(country), which compares
+// the unit's own country with the crew's. A country_un crew holds vehicles from other nations, so
+// the stock check rejects every assignment (the preset save then aborts with a client error).
+writeText(join(out, 'client/gui-patches/un-crew-assign/patch.jsonc'), JSON.stringify({
+  id: 'united-action/crew-assign',
+  title: 'Let any owned vehicle join a United Action crew',
+  features: [],
+  variants: [{
+    written_for: '2.61.0.66',
+    file: 'scripts/unit/unit.nut',
+    edits: [{ find: 'find.nut', replace: 'replace.nut' }],
+  }],
+}, null, 2) + '\n');
+writeText(join(out, 'client/gui-patches/un-crew-assign/find.nut'),
+  '  function canAssignToCrew(country) {\n'
+  + '    return getUnitCountry(this) == country && this.canUseByPlayer()\n'
+  + '  }\n');
+writeText(join(out, 'client/gui-patches/un-crew-assign/replace.nut'),
+  '  function canAssignToCrew(country) {\n'
+  + '    if (country == "country_un")\n'
+  + '      return this.canUseByPlayer()\n'
+  + '    return getUnitCountry(this) == country && this.canUseByPlayer()\n'
+  + '  }\n');
+
 writeText(join(out, 'client/gui-patches/panel-menu-sections/patch.jsonc'), JSON.stringify({
   id: 'united-action/panel-menu-sections',
   title: 'List the panel button in the help menu',

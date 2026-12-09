@@ -42,7 +42,7 @@ report(read('client/packs/aces.vromfs.bin/config/gui.blk.patch.blk').includes('c
 report(read('client/packs/lang.vromfs.bin/lang/_common_languages.csv.patch.csv').includes('联合行动'), 'country name patch');
 report(read('client/packs/lang.vromfs.bin/lang/menu.csv.patch.csv').includes('unitedActionPanel'), 'menu label patch');
 report(existsSync(join(modDir, 'client/packs/ui/atlases.vromfs.bin/gameuiskin/flag_invisible.svg')), 'flag art');
-for (const dir of ['un-flag-icon', 'flag-fallback', 'panel-menu', 'panel-menu-sections']) {
+for (const dir of ['un-flag-icon', 'flag-fallback', 'panel-menu', 'panel-menu-sections', 'un-crew-assign']) {
   report(existsSync(join(modDir, 'client/gui-patches', dir, 'patch.jsonc')), 'gui patch ' + dir);
 }
 if (existsSync(join(modDir, 'assets', 'icons'))) report(true, 'panel icons');
@@ -62,6 +62,7 @@ if (gameArg) {
     ['panel-menu', 'scripts/mainmenu/topmenubuttonsconfigs.nut', 'find-entry.nut'],
     ['panel-menu', 'scripts/mainmenu/topmenubuttonsconfigs.nut', 'find-import.nut'],
     ['panel-menu-sections', 'scripts/mainmenu/topmenusectionsconfigs.nut', 'find.nut'],
+    ['un-crew-assign', 'scripts/unit/unit.nut', 'find.nut'],
   ];
   for (const [dir, path, frag] of checks) {
     report(matchesOnce(script(gui, path), fragment(dir, frag)), 'fragment ' + dir + '/' + frag + ' matches ' + path.split('/').pop());
