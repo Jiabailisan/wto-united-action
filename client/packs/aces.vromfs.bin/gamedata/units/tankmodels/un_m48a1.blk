@@ -1,3 +1,4 @@
-// Player version of an AI-only hull: inherit the stock unit, then change what a driveable
-// vehicle needs. The loader compiles this include at build time.
-include "cn_m48a1_patton_iii.blk"
+// Player version of an AI-only hull: inherit a playable chassis so physics, crew, guns and
+// cockpit work, then swap the 3D model to the AI hull.
+include "cn_type_59.blk"
+"@override:model":t = "m48a1_patton_III"

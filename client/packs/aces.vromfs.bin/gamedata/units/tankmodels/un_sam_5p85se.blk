@@ -1,5 +1,4 @@
-// Player version of an AI-only hull: inherit the stock unit, then change what a driveable
-// vehicle needs. The loader compiles this include at build time.
-include "ussr_ai_sam_launcher_5p85se.blk"
-"@override:maxFwdSpeed":r = 55
-"@override:maxRevSpeed":r = 8
+// Player version of an AI-only hull: inherit a playable chassis so physics, crew, guns and
+// cockpit work, then swap the 3D model to the AI hull.
+include "ussr_tor_m1.blk"
+"@override:model":t = "s300ps_launcher_5p85se"

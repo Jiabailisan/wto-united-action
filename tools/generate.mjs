@@ -33,25 +33,25 @@ const PILOT_UNITS = [
   // economy fields and its crew/modification layout.
   // Each pilot is a NEW unit file that includes the AI hull and overrides what a player needs.
   // Patching the stock file is not an option: aces unit patches are not applied by the loader.
-  { id: 'un_sam_5p85se', source: 'ussr_ai_sam_launcher_5p85se', folder: 'tankmodels',
+  // A playable chassis supplies physics, crew, guns and cockpit; only the model is swapped, so
+  // the vehicle behaves like a stock unit instead of a static AI emplacement.
+  { id: 'un_sam_5p85se', base: 'ussr_tor_m1', folder: 'tankmodels', model: 's300ps_launcher_5p85se',
     clone: 'ussr_tor_m1', tags: null, country: 'country_ussr',
     branch: 'army', unitClass: 'exp_SPAA', rank: 7,
-    names: { en: 'S-300 launcher (5P85SE)', zh: 'S-300 发射车（5P85SE）' },
-    speed: { fwd: 55, rev: 8 } },
-  { id: 'un_sam_5n63s', source: 'ussr_ai_sam_radar_5n63s', folder: 'tankmodels',
+    names: { en: 'S-300 launcher (5P85SE)', zh: 'S-300 发射车（5P85SE）' } },
+  { id: 'un_sam_5n63s', base: 'ussr_tor_m1', folder: 'tankmodels', model: 's300ps_command_post_5n63s',
     clone: 'ussr_tor_m1', tags: 'ussr_tor_m1', country: 'country_ussr',
     branch: 'army', unitClass: 'exp_SPAA', rank: 7,
-    names: { en: 'S-300 radar (5N63S)', zh: 'S-300 雷达车（5N63S）' },
-    speed: { fwd: 55, rev: 8 } },
-  { id: 'un_m48a1', source: 'cn_m48a1_patton_iii', folder: 'tankmodels',
+    names: { en: 'S-300 radar (5N63S)', zh: 'S-300 雷达车（5N63S）' } },
+  { id: 'un_m48a1', base: 'cn_type_59', folder: 'tankmodels', model: 'm48a1_patton_III',
     clone: 'cn_type_59', tags: 'cn_type_59', country: 'country_china',
     branch: 'army', unitClass: 'exp_tank', rank: 4,
     names: { en: 'M48A1', zh: 'M48A1' } },
-  { id: 'un_type052d', source: 'cn_destroyer_type052d', folder: 'ships',
+  { id: 'un_type052d', base: 'ussr_destroyer_pr56_bravy', folder: 'ships', model: 'destroyer_type052d',
     clone: 'ussr_destroyer_pr56_bravy', tags: 'ussr_destroyer_pr56_bravy', country: 'country_china',
     branch: 'ships', unitClass: 'exp_destroyer', rank: 6,
     names: { en: 'Type 052D', zh: '052D 型驱逐舰' } },
-  { id: 'un_baku', source: 'ussr_aircraftcarrier_baku', folder: 'ships',
+  { id: 'un_baku', base: 'ussr_destroyer_pr56_bravy', folder: 'ships', model: 'aircraftcarrier_baku',
     clone: 'ussr_destroyer_pr56_bravy', tags: 'ussr_destroyer_pr56_bravy', country: 'country_ussr',
     branch: 'ships', unitClass: 'exp_destroyer', rank: 6,
     names: { en: 'Baku', zh: '巴库号' } },
@@ -166,17 +166,18 @@ writeText(join(out, 'client/packs', CHAR, 'config/rank.blk.patch.blk'), rankPatc
 writeText(join(out, 'client/packs', CHAR, 'config/wpcost.blk.patch.blk'), wpcostPatch());
 writeText(join(out, 'client/packs', CHAR, 'config/unittags.blk.patch.blk'), unitTagsPatch());
 writeText(join(out, 'client/packs', LANG, 'lang/units.csv.patch.csv'), pilotNamesCsv());
+writeText(join(out, 'client/packs', ACES, 'gamedata/units/unitslist.blk.patch.blk'),
+  ['// Register the new unit files: the client indexes units through this list.']
+    .concat(PILOT_UNITS.map((unit) => 'unitBlk:t = "' + unit.folder + '/' + unit.id + '.blk"'))
+    .join('\n') + '\n');
 for (const unit of PILOT_UNITS) {
   const target = join(out, 'client/packs', ACES, 'gamedata/units', unit.folder, unit.id + '.blk');
   const lines = [
-    '// Player version of an AI-only hull: inherit the stock unit, then change what a driveable',
-    '// vehicle needs. The loader compiles this include at build time.',
-    'include "' + unit.source + '.blk"',
+    '// Player version of an AI-only hull: inherit a playable chassis so physics, crew, guns and',
+    '// cockpit work, then swap the 3D model to the AI hull.',
+    'include "' + unit.base + '.blk"',
+    '"@override:model":t = "' + unit.model + '"',
   ];
-  if (unit.speed) {
-    lines.push('"@override:maxFwdSpeed":r = ' + unit.speed.fwd);
-    lines.push('"@override:maxRevSpeed":r = ' + unit.speed.rev);
-  }
   writeText(target, lines.join('\n') + '\n');
 }
 writeText(join(out, 'client/packs', ACES, 'config/gui.blk.patch.blk'), guiFlagPatch());
