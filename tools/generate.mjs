@@ -405,10 +405,6 @@ function shopPatch(list) {
     if (!byBranch.has(vehicle.branch)) byBranch.set(vehicle.branch, []);
     byBranch.get(vehicle.branch).push(vehicle);
   }
-  for (const unit of PILOT_UNITS) {
-    if (!byBranch.has(unit.branch)) byBranch.set(unit.branch, []);
-    byBranch.get(unit.branch).push({ id: unit.id, rank: unit.rank, unitClass: unit.unitClass });
-  }
   for (const branch of BRANCH_ORDER) {
     const entries = byBranch.get(branch);
     if (!entries) continue;
@@ -426,6 +422,16 @@ function shopPatch(list) {
         lines.push('        reqAir:t = ""');
         lines.push('      }');
       }
+      lines.push('    }');
+    }
+    // Each pilot gets its own range block: the tree derives an era from the block, so a pilot
+    // merged into a stock range of another rank simply disappears from the branch.
+    for (const unit of PILOT_UNITS.filter((entry) => entry.branch === branch)) {
+      lines.push('    range {');
+      lines.push('      ' + unit.id + ' {');
+      lines.push('        rank:i = ' + unit.rank);
+      lines.push('        reqAir:t = ""');
+      lines.push('      }');
       lines.push('    }');
     }
     lines.push('  }');
