@@ -12,24 +12,6 @@ country_un {
         reqAir:t = ""
       }
     }
-    range {
-      un_buk_9a310 {
-        rank:i = 7
-        reqAir:t = ""
-      }
-    }
-    range {
-      un_buk_9s18 {
-        rank:i = 7
-        reqAir:t = ""
-      }
-    }
-    range {
-      un_m48a1 {
-        rank:i = 4
-        reqAir:t = ""
-      }
-    }
   }
   aviation {
     range {
@@ -60,23 +42,45 @@ country_un {
         reqAir:t = ""
       }
     }
-    range {
-      un_type052d {
-        rank:i = 6
-        reqAir:t = ""
-      }
-    }
-    range {
-      un_baku {
-        rank:i = 6
-        reqAir:t = ""
-      }
-    }
   }
   boats {
     range {
       us_pt6 {
         rank:i = 1
+        reqAir:t = ""
+      }
+    }
+  }
+  army {
+    range {
+      un_ussr_ai_sam_launcher_5p85se {
+        rank:i = 7
+        reqAir:t = ""
+      }
+    }
+    range {
+      un_ussr_ai_sam_radar_5n63s {
+        rank:i = 7
+        reqAir:t = ""
+      }
+    }
+    range {
+      un_us_ai_sam_launcher_m901 {
+        rank:i = 7
+        reqAir:t = ""
+      }
+    }
+    range {
+      un_us_ai_sam_radar_an_mpq_53 {
+        rank:i = 7
+        reqAir:t = ""
+      }
+    }
+  }
+  ships {
+    range {
+      un_cn_destroyer_type052d {
+        rank:i = 6
         reqAir:t = ""
       }
     }

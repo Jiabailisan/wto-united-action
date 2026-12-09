@@ -1,4 +1,0 @@
-// Player version of an AI-only hull: inherit a playable chassis so physics, crew, guns and
-// cockpit work, then swap the 3D model to the AI hull.
-include "ussr_destroyer_pr56_bravy.blk"
-"@override:model":t = "aircraftcarrier_baku"
