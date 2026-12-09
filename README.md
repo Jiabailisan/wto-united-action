@@ -58,6 +58,20 @@
   **Line-up size**: edit the **Slots** box in the panel filter bar (1-100, default 10); saving writes `united-action.config.json` and the crew slots are rebuilt on the next profile read (surplus slots are parked in `wtoClosedCrews` instead of losing their training history). Editing the file and restarting works too.
   **Refresh**: the button or returning to the tab only updates ownership and the catalogue; unsaved edits are kept.
 
+## 试验单位 / Pilot units
+
+联合行动页签下额外列出 4 台客户端里存在、但原版没有经济条目的 AI 专属载具（为它们克隆同类可玩单位的经济数据，仅在本页签可用）：
+
+| 单位 | 类别 | 说明 |
+| --- | --- | --- |
+| `ussr_ai_sam_launcher_5p85se` | 地面系统 | S-300 发射车 |
+| `cn_m48a1_patton_iii` | 地面载具 | M48A1（AI 版） |
+| `cn_destroyer_type052d` | 水面舰艇 | 052D 驱逐舰 |
+| `ussr_aircraftcarrier_baku` | 航母 | 巴库号 |
+
+它们是试验性质：图标为占位剪影，改装页与武器数据沿用克隆来源，实际可玩性需要实机验证。
+Pilot units: four AI-only vehicles that exist in the client but have no economy entry. Each clones a playable unit of the same class; icons are placeholders and the modifications page follows the clone source.
+
 ## 文件结构 / Layout
 
 ```text

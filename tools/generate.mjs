@@ -22,6 +22,18 @@ import { readArchive, getFile, NAME_MAP_PATH } from './lib/vromfs/src/index.ts';
 import { BRANCH_OF_CLASS, CLASS_ORDER, BRANCH_ORDER } from '../shared/vehicle-classes.mjs';
 
 const CHAR = 'char.vromfs.bin';
+
+/**
+ * Units the client ships but never puts in the economy (AI-only). Each pilot clones the wpcost
+ * entry of a playable unit of the same class, so all economy fields exist; country, class, rank
+ * and the prerequisite are overridden. They are listed in the United Action branch only.
+ */
+const PILOT_UNITS = [
+  { id: 'ussr_ai_sam_launcher_5p85se', clone: 'us_m163_vulcan', branch: 'army', unitClass: 'exp_SPAA', rank: 3 },
+  { id: 'cn_m48a1_patton_iii', clone: 'us_m48a1_patton_III', branch: 'army', unitClass: 'exp_tank', rank: 3 },
+  { id: 'cn_destroyer_type052d', clone: 'us_destroyer_fletcher', branch: 'ships', unitClass: 'exp_destroyer', rank: 5 },
+  { id: 'ussr_aircraftcarrier_baku', clone: 'us_destroyer_fletcher', branch: 'ships', unitClass: 'exp_destroyer', rank: 5 },
+];
 const ACES = 'aces.vromfs.bin';
 const LANG = 'lang.vromfs.bin';
 const ATLASES = 'ui/atlases.vromfs.bin';
@@ -129,6 +141,7 @@ if (args.dryRun) { console.log(JSON.stringify(stats, null, 2)); process.exit(0);
 
 writeText(join(out, 'client/packs', CHAR, 'config/shop.blk.patch.blk'), shopPatch(treeVehicles));
 writeText(join(out, 'client/packs', CHAR, 'config/rank.blk.patch.blk'), rankPatch());
+writeText(join(out, 'client/packs', CHAR, 'config/wpcost.blk.patch.blk'), wpcostPatch());
 writeText(join(out, 'client/packs', ACES, 'config/gui.blk.patch.blk'), guiFlagPatch());
 writeText(join(out, 'client/packs', LANG, 'lang/_common_languages.csv.patch.csv'), countryCsvPatch());
 writeText(join(out, 'client/packs', LANG, 'lang/menu.csv.patch.csv'), menuCsvPatch());
@@ -312,6 +325,12 @@ for (const entry of pending) {
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, icon.bytes);
 }
+for (const unit of PILOT_UNITS) {
+  const target = join(out, 'assets', 'icons', unit.id.toLowerCase() + '.svg');
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, branchPlaceholder(unit.branch));
+  icons.placeholder += 1;
+}
 stats.icons = icons.own + icons.model + icons.placeholder;
 stats.iconSources = icons;
 
@@ -335,6 +354,23 @@ writeText(join(out, 'assets', 'countries.json'), JSON.stringify(countries));
 console.log(JSON.stringify(stats, null, 2));
 
 // ------------------------------------------------------------------ helpers
+
+function wpcostPatch() {
+  const lines = [
+    '// Economy entries for the pilot AI-only units: cloned from a playable unit of the same class so',
+    '// every required field exists, then re-homed to the United Action branch.',
+  ];
+  for (const unit of PILOT_UNITS) {
+    lines.push('"@clone:' + unit.clone + '->' + unit.id + '" {');
+    lines.push('  country:t = "country_un"');
+    lines.push('  unitClass:t = "' + unit.unitClass + '"');
+    lines.push('  rank:i = ' + unit.rank);
+    lines.push('  economicRank:i = ' + unit.rank);
+    lines.push('  reqAir:t = ""');
+    lines.push('}');
+  }
+  return lines.join('\n') + '\n';
+}
 
 function rankPatch() {
   const lines = [
@@ -368,6 +404,10 @@ function shopPatch(list) {
   for (const vehicle of list) {
     if (!byBranch.has(vehicle.branch)) byBranch.set(vehicle.branch, []);
     byBranch.get(vehicle.branch).push(vehicle);
+  }
+  for (const unit of PILOT_UNITS) {
+    if (!byBranch.has(unit.branch)) byBranch.set(unit.branch, []);
+    byBranch.get(unit.branch).push({ id: unit.id, rank: unit.rank, unitClass: unit.unitClass });
   }
   for (const branch of BRANCH_ORDER) {
     const entries = byBranch.get(branch);
