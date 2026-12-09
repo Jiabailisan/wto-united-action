@@ -7,7 +7,7 @@
     "zh-CN": "联合行动（全国别载具队列）",
     "en": "United Action (cross-nation line-up)"
   },
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "Jiabailisan",
   "description": {
     "zh-CN": "新增「联合行动」系别页签，并通过图形化网页面板进行编辑，将不同系的载具加入到统一队列中。",
