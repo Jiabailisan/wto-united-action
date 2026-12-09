@@ -35,14 +35,15 @@ const PILOT_UNITS = [
   // Patching the stock file is not an option: aces unit patches are not applied by the loader.
   // A playable chassis supplies physics, crew, guns and cockpit; only the model is swapped, so
   // the vehicle behaves like a stock unit instead of a static AI emplacement.
-  { id: 'un_sam_5p85se', base: 'ussr_tor_m1', folder: 'tankmodels', model: 's300ps_launcher_5p85se',
-    clone: 'ussr_tor_m1', tags: null, country: 'country_ussr',
-    branch: 'army', unitClass: 'exp_SPAA', rank: 7,
-    names: { en: 'S-300 launcher (5P85SE)', zh: 'S-300 发射车（5P85SE）' } },
-  { id: 'un_sam_5n63s', base: 'ussr_tor_m1', folder: 'tankmodels', model: 's300ps_command_post_5n63s',
+  // Buk is the proper split Soviet SAM: tracked TELAR + tracked radar, both already able to move.
+  { id: 'un_buk_9a310', base: 'ussr_tor_m1', folder: 'tankmodels', model: 'ussr_buk_m1',
     clone: 'ussr_tor_m1', tags: 'ussr_tor_m1', country: 'country_ussr',
     branch: 'army', unitClass: 'exp_SPAA', rank: 7,
-    names: { en: 'S-300 radar (5N63S)', zh: 'S-300 雷达车（5N63S）' } },
+    names: { en: 'Buk TELAR (9A310)', zh: '山毛榉 发射车（9A310）' } },
+  { id: 'un_buk_9s18', base: 'ussr_tor_m1', folder: 'tankmodels', model: '9s18_m3',
+    clone: 'ussr_tor_m1', tags: 'ussr_tor_m1', country: 'country_ussr',
+    branch: 'army', unitClass: 'exp_SPAA', rank: 7,
+    names: { en: 'Buk radar (9S18)', zh: '山毛榉 雷达车（9S18）' } },
   { id: 'un_m48a1', base: 'cn_type_59', folder: 'tankmodels', model: 'm48a1_patton_III',
     clone: 'cn_type_59', tags: 'cn_type_59', country: 'country_china',
     branch: 'army', unitClass: 'exp_tank', rank: 4,

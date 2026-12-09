@@ -1,4 +1,4 @@
 // Player version of an AI-only hull: inherit a playable chassis so physics, crew, guns and
 // cockpit work, then swap the 3D model to the AI hull.
 include "ussr_tor_m1.blk"
-"@override:model":t = "s300ps_command_post_5n63s"
+"@override:model":t = "ussr_buk_m1"

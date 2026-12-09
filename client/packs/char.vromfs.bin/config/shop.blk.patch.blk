@@ -13,13 +13,13 @@ country_un {
       }
     }
     range {
-      un_sam_5p85se {
+      un_buk_9a310 {
         rank:i = 7
         reqAir:t = ""
       }
     }
     range {
-      un_sam_5n63s {
+      un_buk_9s18 {
         rank:i = 7
         reqAir:t = ""
       }

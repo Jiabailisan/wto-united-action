@@ -1,6 +1,6 @@
 // Register the new unit files: the client indexes units through this list.
-unitBlk:t = "tankmodels/un_sam_5p85se.blk"
-unitBlk:t = "tankmodels/un_sam_5n63s.blk"
+unitBlk:t = "tankmodels/un_buk_9a310.blk"
+unitBlk:t = "tankmodels/un_buk_9s18.blk"
 unitBlk:t = "tankmodels/un_m48a1.blk"
 unitBlk:t = "ships/un_type052d.blk"
 unitBlk:t = "ships/un_baku.blk"

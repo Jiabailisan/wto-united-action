@@ -1,13 +1,13 @@
 // Economy entries for the pilot AI-only units: cloned from a playable unit of the same class so
 // every required field exists, then re-homed to the United Action branch.
-"@clone:ussr_tor_m1->un_sam_5p85se" {
+"@clone:ussr_tor_m1->un_buk_9a310" {
   country:t = "country_ussr"
   unitClass:t = "exp_SPAA"
   rank:i = 7
   economicRank:i = 7
   reqAir:t = ""
 }
-"@clone:ussr_tor_m1->un_sam_5n63s" {
+"@clone:ussr_tor_m1->un_buk_9s18" {
   country:t = "country_ussr"
   unitClass:t = "exp_SPAA"
   rank:i = 7

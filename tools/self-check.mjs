@@ -39,11 +39,11 @@ report(read('server/panel.html').includes('I18N') && read('server/panel.html').i
 report(read('client/packs/char.vromfs.bin/config/shop.blk.patch.blk').includes('country_un {'), 'client data generated', read('client/packs/char.vromfs.bin/config/shop.blk.patch.blk') ? '' : 'run: node tools/generate.mjs --game "<client>" --out .');
 report(read('client/packs/char.vromfs.bin/config/rank.blk.patch.blk').includes('country_un'), 'rank gates patch');
   const wpcostPatch = read('client/packs/char.vromfs.bin/config/wpcost.blk.patch.blk');
-  const pilots = ['un_sam_5p85se', 'un_sam_5n63s', 'un_m48a1', 'un_type052d', 'un_baku'];
+  const pilots = ['un_buk_9a310', 'un_buk_9s18', 'un_m48a1', 'un_type052d', 'un_baku'];
   report(pilots.every((id) => wpcostPatch.includes('->' + id)), 'pilot AI-only units have economy entries', pilots.filter((id) => !wpcostPatch.includes('->' + id)).join(','));
   report(pilots.every((id) => read('client/packs/char.vromfs.bin/config/shop.blk.patch.blk').includes(id + ' {')), 'pilot AI-only units are listed in the branch');
   const tagsPatch = read('client/packs/char.vromfs.bin/config/unittags.blk.patch.blk');
-  const taggedPilots = pilots.filter((id) => id !== 'un_sam_5p85se'); // that hull carries its own tag entry
+  const taggedPilots = pilots;
   report(taggedPilots.every((id) => tagsPatch.includes('->' + id)), 'pilot AI-only units have unit tags');
   const namesCsv = read('client/packs/lang.vromfs.bin/lang/units.csv.patch.csv');
   report(pilots.every((id) => namesCsv.includes(id + '_shop')), 'pilot names registered');
