@@ -163,10 +163,9 @@ export default {
     }));
     ctx.routes.http.register('/api/config', (request) => {
       if (request.method === 'GET') return json(200, { slots: UN_SLOTS, min: 1, max: MAX_UN_SLOTS });
-      const raw = typeof request.body === 'string' ? request.body : Buffer.from(request.body ?? new Uint8Array()).toString('utf8');
-      let parsed: unknown;
-      try { parsed = JSON.parse(raw || '{}'); } catch { return json(400, { ok: false, error: 'BAD_JSON' }); }
-      const wanted = (parsed as { slots?: unknown })?.slots;
+      const body = readBody(request);
+      if (body === undefined) return json(400, { ok: false, error: 'BAD_JSON' });
+      const wanted = (body as { slots?: unknown })?.slots;
       if (typeof wanted !== 'number' || !Number.isFinite(wanted)) return json(400, { ok: false, error: 'BAD_REQUEST' });
       UN_SLOTS = Math.min(MAX_UN_SLOTS, Math.max(1, Math.trunc(wanted)));
       writeFileSync(join(ctx.modDir, 'united-action.config.json'), JSON.stringify({ slots: UN_SLOTS }, null, 2) + '\n', 'utf8');
@@ -181,13 +180,12 @@ export default {
       const player = requested !== '' ? requested : activeUserId;
       if (!player || !ownedByUser.has(player)) return json(409, { ok: false, error: 'NO_PROFILE' });
       if (request.method === 'GET') return json(200, { slots: UN_SLOTS, player, vehicles: lineupOf(player) });
-      const raw = typeof request.body === 'string' ? request.body : Buffer.from(request.body ?? new Uint8Array()).toString('utf8');
-      let parsed: unknown;
-      try { parsed = JSON.parse(raw || '{}'); } catch { return json(400, { ok: false, error: 'BAD_JSON' }); }
-      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      const body = readBody(request);
+      if (body === undefined) return json(400, { ok: false, error: 'BAD_JSON' });
+      if (body === null || typeof body !== 'object' || Array.isArray(body)) {
         return json(400, { ok: false, error: 'BAD_REQUEST' });
       }
-      const list = (parsed as { vehicles?: unknown }).vehicles;
+      const list = (body as { vehicles?: unknown }).vehicles;
       if (!Array.isArray(list)) return json(400, { ok: false, error: 'BAD_REQUEST' });
       const hangar = owned(player);
       // null keeps a slot empty: the panel sends it so a vehicle above never shifts down a crew.
@@ -304,7 +302,7 @@ function ensureCrewSlots(profile: Blk, slots: number): Blk[] {
       const crew = archived.shift()!;
       closed.blocks = closed.blocks.filter((block) => block !== crew);
       crews.blocks.push(crew);
-      united = [...united, crew].sort(byCrewId);
+      united = [...united, crew];
     }
   }
 
@@ -341,6 +339,14 @@ function unitedCrews(profile: Blk): Blk[] {
 }
 
 const byCrewId = (a: Blk, b: Blk): number => Number(a.name.slice(1)) - Number(b.name.slice(1));
+
+/** Parse a JSON request body; undefined means it was not valid JSON. */
+function readBody(request: { body?: Uint8Array | string }): unknown {
+  const raw = typeof request.body === 'string'
+    ? request.body
+    : Buffer.from(request.body ?? new Uint8Array()).toString('utf8');
+  try { return JSON.parse(raw || '{}'); } catch { return undefined; }
+}
 
 /** Accept only real vehicle names; anything else keeps the slot empty (null). */
 function normalizeLineup(stored: readonly unknown[]): (string | null)[] {

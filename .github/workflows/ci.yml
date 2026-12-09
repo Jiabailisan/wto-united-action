@@ -15,7 +15,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - name: self-check (structure + server behaviour)
+      # Runs both the structural/server checks and the panel state machine.
+      - name: self-check
         run: node tools/self-check.mjs
-      - name: panel state machine
-        run: node tools/panel-check.mjs

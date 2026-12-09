@@ -519,7 +519,7 @@ function localizedName(id, suffix) {
   if (!row) return undefined;
   const en = clean(row[EN_COL]) || id;
   const zh = clean((ZH_COL >= 0 ? row[ZH_COL] : '') || (HZH_COL >= 0 ? row[HZH_COL] : '')) || en;
-  return { en: stripGlyphs(en), zh: stripGlyphs(zh) };
+  return { en, zh };
 }
 
 function intParam(block, name) {

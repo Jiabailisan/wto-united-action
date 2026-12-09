@@ -357,7 +357,6 @@ $('slotsInput').onchange = function () {
         return;
       }
       applyServerSlots(data.slots);
-      buildSlots(data.slots);
       render();
       $('msg').textContent = t('slotsSaved')(data.slots);
     })

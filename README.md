@@ -3,7 +3,7 @@
 [![checks](https://github.com/Jiabailisan/wto-united-action/actions/workflows/ci.yml/badge.svg)](https://github.com/Jiabailisan/wto-united-action/actions/workflows/ci.yml)
 
 - Mod ID: `jiabailisan.united-action`
-- Version: `1.0.0`
+- Version: `1.0.9`
 - Author: `Jiabailisan`
 - Target: `WT-Offline` (`format: 1`, `api_version: "0.1-experimental"`, `2.61.0.*`)
 - License: [AGPL-3.0](LICENSE)（`tools/lib/blk`、`tools/lib/vromfs` 原样复制自 [WT-Offline](https://git.wto-project.net/Sh3ll_in_Sh3ll/WT-Offline) 的 `packages/blk/src` 与 `packages/vromfs/src`；上游以 AGPL-3.0-or-later 发布，复制件未修改）
@@ -18,8 +18,8 @@
    **A United Action branch** (`country_un`) at the end of the nation bar with the real UN flag; only US starter vehicles are listed, so it opens instantly.
 2. **图形化网页面板**：剪影图标网格，支持关键词与**国家 / 级别 / 军种**筛选，中英一键切换。
    **Graphical web panel**: icon grid with keyword search, **country / rank / class** filters and an `EN / 中文` toggle.
-3. **跨国别统一队列**：勾选任意载具写入 10 个 `country_un` 乘员槽，不同系的载具可同队出战。
-   **One cross-nation line-up**: any owned vehicle can fill the 10 `country_un` crew slots, so different nations can fight together.
+3. **跨国别统一队列**：勾选任意载具写入 `country_un` 乘员槽（默认 10 个，最多 100），不同系的载具可同队出战。
+   **One cross-nation line-up**: any owned vehicle can fill the `country_un` crew slots (10 by default, up to 100), so different nations can fight together.
 4. **只接受已拥有载具**：未获得的车置灰标注「未拥有」，保存与读档双重过滤，杜绝解锁瞬间的服务端写入崩溃。
    **Owned vehicles only**: unowned cards are greyed as *Not owned*; both saving and profile refresh filter them out, avoiding the crash the unlock-time write used to cause.
 5. **非侵入**：不克隆载具、不改 `wpcost.blk` / `unittags.blk` / `aces` 单位定义，原科技树、研发、AI 池与其他载具模组不受影响。
@@ -53,9 +53,9 @@
 - **多账号**：队列与拥有状态按账号隔离；检测到多个已读档账号时须在标题栏选择，切换后自动载入该账号队列，加载完成前保存按钮禁用。
   **Accounts**: line-ups and ownership are per account; with several accounts the header asks you to pick one, switching loads that account's queue, and Save stays disabled until it has loaded.
 - **刷新与分页**：列表分批加载（300/次），可点下方「加载更多」或滚动到底继续；「刷新」按钮或切回标签页只更新拥有状态与目录，不覆盖未保存的编辑。
-- **队列长度**：面板筛选栏右侧的「队列格数」输入框（1–20，默认 10）可直接改；保存后服务端写入 `united-action.config.json`，返回机库重进一次按新数量建/收乘员槽（收起的槽位归档到 `wtoClosedCrews`，不会丢训练记录）。也可直接编辑该文件后重启游戏。
+- **队列长度**：面板筛选栏右侧的「队列格数」输入框（1–100，默认 10）可直接改；保存后服务端写入 `united-action.config.json`，返回机库重进一次按新数量建/收乘员槽（收起的槽位归档到 `wtoClosedCrews`，不会丢训练记录）。也可直接编辑该文件后重启游戏。
   **Refresh & paging**: the grid loads 300 at a time - use the **Load more** button or scroll to the bottom; the refresh button or returning to the tab only updates ownership and the catalogue, never an unsaved draft.
-  **Line-up size**: edit the **Slots** box in the panel filter bar (1-20, default 10); saving writes `united-action.config.json` and the crew slots are rebuilt on the next profile read (surplus slots are parked in `wtoClosedCrews` instead of losing their training history). Editing the file and restarting works too.
+  **Line-up size**: edit the **Slots** box in the panel filter bar (1-100, default 10); saving writes `united-action.config.json` and the crew slots are rebuilt on the next profile read (surplus slots are parked in `wtoClosedCrews` instead of losing their training history). Editing the file and restarting works too.
   **Refresh**: the button or returning to the tab only updates ownership and the catalogue; unsaved edits are kept.
 
 ## 文件结构 / Layout

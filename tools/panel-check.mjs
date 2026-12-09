@@ -260,7 +260,7 @@ slotInput.value = '12';
 slotInput.onchange.call({ value: '12' });
 await tick();
 check('changing the slot count posts to /config', posts.some((p) => p.key === 'config' && p.body.slots === 12), JSON.stringify(posts));
-check('strip rebuilds from the new value', document.getElementById('slots').children.length === 20 || document.getElementById('slots').children.length === 12, String(document.getElementById('slots').children.length));
+check('strip rebuilds from the new value', document.getElementById('slots').children.length === 12, String(document.getElementById('slots').children.length));
 
 // scenario 11: a long strip stays on one scrollable row and switches to compact cards
 boot({ vehicles: { ready: true, slots: 20, vehicles: [] }, lineup: { slots: 20, vehicles: [] }, session: { player: 'A', players: ['A'] } });
