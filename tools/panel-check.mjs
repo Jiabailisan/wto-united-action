@@ -53,7 +53,9 @@ const document = {
   getElementById: (id) => { if (!els.has(id)) els.set(id, new El(id)); return els.get(id); },
   createElement: () => new El(''),
   querySelectorAll: () => [],
-  documentElement: { lang: '' },
+  documentElement: { lang: '', scrollTop: 0, scrollHeight: 1000, clientHeight: 400 },
+  body: { offsetHeight: 1000, scrollHeight: 1000, scrollTop: 0 },
+  addEventListener() {},
   title: '',
 };
 const storage = new Map();
@@ -61,7 +63,7 @@ const localStorage = {
   getItem: (key) => (storage.has(key) ? storage.get(key) : null),
   setItem: (key, value) => storage.set(key, String(value)),
 };
-const window = { addEventListener() {} };
+const window = { addEventListener() {}, pageYOffset: 500, innerHeight: 400 };
 
 // ---------------------------------------------------------------- scripted fetch
 let routes = new Map();
@@ -224,6 +226,24 @@ await tick();
 const slotNow = document.getElementById('slots').children[0].innerHTML;
 check('a read started before the save cannot restore the old queue',
   slotNow.includes('NEW') && slotNow.includes('OLD') === false, slotNow);
+
+// scenario 8: the grid keeps growing through the explicit "load more" button
+const many = [];
+for (let i = 0; i < 700; i += 1) many.push({ name: 'v' + i, rank: 1, unitClass: 'exp_tank', country: 'country_usa', owned: true, branch: 'army' });
+boot({
+  vehicles: { ready: true, vehicles: many },
+  lineup: { vehicles: [] },
+  names: {},
+  session: { player: 'A', players: ['A'] },
+});
+await tick();
+check('first page renders 300 cards', document.getElementById('count').textContent.indexOf('300 / 700') >= 0, document.getElementById('count').textContent);
+check('load-more button is visible', document.getElementById('moreWrap').style.display === '' && document.getElementById('moreBtn').textContent.length > 0);
+document.getElementById('moreBtn').onclick();
+check('button appends the next page', document.getElementById('count').textContent.indexOf('600 / 700') >= 0, document.getElementById('count').textContent);
+document.getElementById('moreBtn').onclick();
+check('last page completes the list', document.getElementById('count').textContent.indexOf('700 / 700') >= 0, document.getElementById('count').textContent);
+check('button hides when everything is shown', document.getElementById('moreWrap').style.display === 'none');
 
 if (failures > 0) {
   console.log('\n' + failures + ' panel check(s) failed');

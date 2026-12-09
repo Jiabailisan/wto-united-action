@@ -56,6 +56,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <span id="count" style="color:var(--dim);font-size:12px"></span>
 </div>
 <div id="grid"></div>
+<div id="moreWrap" style="padding:0 22px 40px"><button id="moreBtn" style="width:100%"></button></div>
 <script>
 var API = '/mods/jiabailisan.united-action/api/';
 var SLOTS = 10;
@@ -70,6 +71,7 @@ var I18N = {
     clear: '清空', chooseAccount: '选择账号…',
     account: function (id) { return '账号：' + id; },
     count: function (shown, total, owned) { return '显示 ' + shown + ' / ' + total + ' 辆（已拥有 ' + owned + '）'; },
+    more: function (left) { return '加载更多（还有 ' + left + ' 辆）'; },
     saved: function (n) { return '已保存 ' + n + ' 辆，回机库重进一次生效'; },
     failed: function (code) { return '保存失败：' + code; },
     unowned: '未拥有', unownedHint: '这辆还没有获得，先研发/购买后才能进队列',
@@ -87,6 +89,7 @@ var I18N = {
     clear: 'Clear', chooseAccount: 'Choose account…',
     account: function (id) { return 'account: ' + id; },
     count: function (shown, total, owned) { return shown + ' / ' + total + ' shown (' + owned + ' owned)'; },
+    more: function (left) { return 'Load more (' + left + ' left)'; },
     saved: function (n) { return n + ' saved - re-enter the hangar to apply'; },
     failed: function (code) { return 'Save failed: ' + code; },
     unowned: 'Not owned', unownedHint: 'You do not own this vehicle yet - research or buy it first',
@@ -213,6 +216,32 @@ function renderMore() {
   var owned = 0;
   for (var i = 0; i < filtered.length; i++) if (filtered[i].owned) owned += 1;
   $('count').textContent = t('count')(shown, filtered.length, owned);
+  updateMoreButton();
+}
+
+/** The embedded browser does not always fire scroll events, so the button is the reliable path. */
+function updateMoreButton() {
+  var left = filtered.length - shown;
+  var wrap = $('moreWrap');
+  if (!wrap) return;
+  wrap.style.display = left > 0 ? '' : 'none';
+  if (left > 0) $('moreBtn').textContent = t('more')(left);
+}
+
+/** Scroll position that works across engines: window, documentElement or body may be the scroller. */
+function nearBottom() {
+  var doc = document.documentElement || {};
+  var body = document.body || {};
+  var scrolled = window.pageYOffset || doc.scrollTop || body.scrollTop || 0;
+  var viewport = window.innerHeight || doc.clientHeight || 0;
+  var height = Math.max(body.offsetHeight || 0, doc.scrollHeight || 0, body.scrollHeight || 0);
+  if (!height || !viewport) return false;
+  return height - (scrolled + viewport) < 800;
+}
+
+function maybeLoadMore() {
+  if (shown >= filtered.length) return;
+  if (nearBottom()) renderMore();
 }
 
 function render() {
@@ -374,6 +403,11 @@ function refresh() {
   });
 }
 
+$('moreBtn').onclick = maybeLoadMore;
+['scroll', 'wheel', 'touchmove', 'resize'].forEach(function (eventName) {
+  window.addEventListener(eventName, maybeLoadMore, { passive: true });
+  if (document.addEventListener) document.addEventListener(eventName, maybeLoadMore, { passive: true });
+});
 $('reload').onclick = refresh;
 var lastFocusRefresh = 0;
 window.addEventListener('focus', function () {
