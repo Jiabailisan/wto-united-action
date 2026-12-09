@@ -85,9 +85,10 @@ for (const block of wpcost.blocks) {
   if (!unitClass || !BRANCH_OF_CLASS[unitClass]) { skipped.noClass.push(id); continue; }
   if (!tagNames.has(id)) { skipped.noUnitTags.push(id); continue; }
   const branch = BRANCH_OF_CLASS[unitClass];
-  if (!unitModelPath(id, branch)) { skipped.noModel.push(id); continue; }
+  const modelPath = unitModelPath(id, branch);
+  if (!modelPath) { skipped.noModel.push(id); continue; }
   vehicles.push({
-    id, country, unitClass, branch,
+    id, country, unitClass, branch, modelPath,
     rank: intParam(block, 'rank') ?? 1,
     mrank: intParam(block, 'economicRankHistorical') ?? intParam(block, 'economicRank') ?? 0,
     reserve: intParam(block, 'value') === 0
@@ -207,20 +208,56 @@ writeText(join(out, 'client/gui-patches/panel-menu-sections/replace.nut'),
   '        buttonsList.SUPPORT\n        buttonsList.UACT_PANEL\n        buttonsList.DEBUG_URL\n');
 
 const atlases = readArchive(readFileSync(resolveAtlasesPath(game)));
-let icons = 0;
-for (const vehicle of vehicles) {
-  const base = ('gameuiskin/' + vehicle.id + '_ico').toLowerCase();
+const acesShared = sharedNames(acesArchive);
+
+/** The silhouette the client itself uses for this unit, if the atlas has one. */
+function ownIcon(id) {
+  const base = ('gameuiskin/' + id + '_ico').toLowerCase();
   for (const ext of ['.svg', '.avif', '.png']) {
-    const source = atlases.files.get(base + ext);
-    if (!source) continue;
-    const target = join(out, 'assets', 'icons', vehicle.id.toLowerCase() + ext);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, source);
-    icons += 1;
-    break;
+    const bytes = atlases.files.get(base + ext);
+    if (bytes) return { ext, bytes };
+  }
+  return undefined;
+}
+
+/** Hidden units reuse a 3D model that a listed unit also uses; borrow that unit's icon. */
+function modelOf(vehicle) {
+  try {
+    const doc = decodeBlk(acesArchive.files.get(vehicle.modelPath), acesShared);
+    const param = doc.params.find((entry) => entry.name === 'model');
+    return param && param.value.type === 'string' ? param.value.value : undefined;
+  } catch {
+    return undefined;
   }
 }
-stats.icons = icons;
+
+const iconByModel = new Map();
+const icons = { own: 0, model: 0, placeholder: 0 };
+const pending = [];
+for (const vehicle of vehicles) {
+  const own = ownIcon(vehicle.id);
+  if (own) {
+    icons.own += 1;
+    const model = modelOf(vehicle);
+    if (model && !iconByModel.has(model)) iconByModel.set(model, own);
+    pending.push({ vehicle, icon: own });
+  } else {
+    pending.push({ vehicle, icon: undefined });
+  }
+}
+for (const entry of pending) {
+  let icon = entry.icon;
+  if (!icon) {
+    const model = modelOf(entry.vehicle);
+    if (model && iconByModel.has(model)) { icon = iconByModel.get(model); icons.model += 1; }
+  }
+  if (!icon) { icon = { ext: '.svg', bytes: Buffer.from(branchPlaceholder(entry.vehicle.branch)) }; icons.placeholder += 1; }
+  const target = join(out, 'assets', 'icons', entry.vehicle.id.toLowerCase() + icon.ext);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, icon.bytes);
+}
+stats.icons = icons.own + icons.model + icons.placeholder;
+stats.iconSources = icons;
 
 const names = {};
 for (const vehicle of vehicles) {
@@ -323,6 +360,19 @@ function countryCsvPatch() {
     ? ['"country_un"', '"United Action"', '"联合行动"', '"聯合行動"']
     : ['"country_un"', '"United Action"', '"联合行动"'];
   return header + '\n' + row.join(';') + '\n';
+}
+
+/** Neutral silhouette for units the atlas has no art for at all. */
+function branchPlaceholder(branch) {
+  const shape = {
+    army: '<rect x="14" y="34" width="72" height="14" rx="3"/><rect x="30" y="24" width="34" height="12" rx="3"/><rect x="60" y="14" width="6" height="12"/>',
+    aviation: '<path d="M50 14 82 52H58l-8-12-8 12H18z"/>',
+    helicopters: '<ellipse cx="50" cy="36" rx="10" ry="18"/><rect x="26" y="14" width="48" height="4" rx="2"/><rect x="48" y="4" width="4" height="12"/>',
+    ships: '<path d="M12 40h76l-10 12H22z"/><rect x="34" y="24" width="20" height="14"/><rect x="48" y="12" width="4" height="14"/>',
+    boats: '<path d="M18 42h64l-9 10H27z"/><rect x="42" y="30" width="14" height="10"/>',
+  }[branch] || '<circle cx="50" cy="50" r="18"/>';
+  return '<svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">'
+    + '<g fill="#55657a">' + shape + '</g></svg>\n';
 }
 
 function compareClass(a, b) {
