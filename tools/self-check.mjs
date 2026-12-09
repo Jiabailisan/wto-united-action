@@ -47,7 +47,6 @@ report(read('client/packs/char.vromfs.bin/config/rank.blk.patch.blk').includes('
   report(taggedPilots.every((id) => tagsPatch.includes('->' + id)), 'pilot AI-only units have unit tags');
   const namesCsv = read('client/packs/lang.vromfs.bin/lang/units.csv.patch.csv');
   report(pilots.every((id) => namesCsv.includes(id + '_shop')), 'pilot names registered');
-  report(existsSync(join(modDir, 'client/packs/aces.vromfs.bin/gamedata/units/tankmodels/ussr_ai_sam_launcher_5p85se.blk.patch.blk')), 'pilot speed patch');
 report(read('client/packs/aces.vromfs.bin/config/gui.blk.patch.blk').includes('country_un'), 'flag preset patch');
 report(read('client/packs/lang.vromfs.bin/lang/_common_languages.csv.patch.csv').includes('联合行动'), 'country name patch');
 report(read('client/packs/lang.vromfs.bin/lang/menu.csv.patch.csv').includes('unitedActionPanel'), 'menu label patch');

@@ -31,7 +31,7 @@ const CHAR = 'char.vromfs.bin';
 const PILOT_UNITS = [
   // this hull already carries its own unittags entry, so it is not cloned again
   { id: 'ussr_ai_sam_launcher_5p85se', clone: 'us_m163_vulcan', tags: null, branch: 'army', unitClass: 'exp_SPAA', rank: 3,
-    names: { en: 'S-300 launcher (5P85SE)', zh: 'S-300 发射车（5P85SE）' }, speed: { fwd: 55, rev: 8 } },
+    names: { en: 'S-300 launcher (5P85SE)', zh: 'S-300 发射车（5P85SE）' } }, // launcher stays immobile by design
   { id: 'cn_m48a1_patton_iii', clone: 'us_m48a1_patton_III', tags: 'us_m48a1_patton_III', branch: 'army', unitClass: 'exp_tank', rank: 3,
     names: { en: 'M48A1', zh: 'M48A1' } },
   { id: 'cn_destroyer_type052d', clone: 'us_destroyer_fletcher', tags: 'us_destroyer_fletcher', branch: 'ships', unitClass: 'exp_destroyer', rank: 5,
