@@ -1613,51 +1613,6 @@ sound{
 optics{
   binoculars:t="navy_binoculars"
 }
-sensors{
-  sensor{
-    blk:t="gamedata/sensors/naval/us_an_spy_1_ai.blk"
-    designationFromBody:b=yes
-    dmPart:t="antenna_target_location_01_dm"
-    dmPart:t="antenna_target_location_02_dm"
-    dmPart:t="antenna_target_location_03_dm"
-    dmPart:t="antenna_target_location_04_dm"
-  }
-  sensor{
-    blk:t="gamedata/sensors/naval/us_an_sps_49.blk"
-    designationFromBody:b=yes
-    dmPart:t="antenna_target_location_05_dm"
-  }
-  sensor{
-    blk:t="gamedata/sensors/naval/us_an_spg_51_ec.blk"
-    dmPart:t="antenna_target_tagging_01_dm"
-    dmPart:t="antenna_target_tagging_mount_01_dm"
-  }
-  fireDirecting{
-    dmPartMain:t="fire_control_room_01_dm"
-    measureAccuracy:r=1.0
-    targetLockTime:r=6.0
-    calcTime:r=3.0
-    rotationSpeed:r=20.0
-    shipIndicationOn:b=yes
-    triggerGroupUse{
-      primary:b=yes
-      secondary:b=no
-      machinegun:b=no
-    }
-  }
-}
-radarAnimations{
-  anim{
-    radarAnimVar:t="radar_target_yaw_rotate"
-    animatedRadarIdx:i=1
-  }
-  anim{
-    radarAnimVar:t="target_tagging_yaw_rotate"
-    radarAntenaSpeed:r=50.0
-    animatedRadarIdx:i=2
-    radarAnimPitchVar:t="target_tagging_pitch_rotate"
-  }
-}
 shipDamageControl{
   shipDamageControlEnabled:b=yes
   shipDamageControlCoeff:r=0.32600000500679016
@@ -6463,5 +6418,56 @@ tank_crew{
     dmPart:t="fire_director_01_dm"
     role:t="sailor"
     crew:i=5
+  }
+}
+radarAnimations{
+  anim{
+    radarAnimVar:t="radar_target_yaw_rotate"
+    animatedRadarIdx:i=0
+  }
+  anim{
+    radarAnimVar:t="target_tagging_yaw_rotate"
+    radarAntenaSpeed:r=50.0
+    animatedRadarIdx:i=1
+    radarAnimPitchVar:t="target_tagging_pitch_rotate"
+  }
+}
+sensors{
+  sensor{
+    blk:t="gamedata/sensors/naval/su_foot_n.blk"
+    designationFromBody:b=yes
+    dmPart:t="antenna_target_location_01_dm"
+  }
+  sensor{
+    blk:t="gamedata/sensors/naval/su_foot_b.blk"
+    dmPart:t="antenna_target_tagging_01_dm"
+  }
+  sensor{
+    blk:t="gamedata/sensors/naval/su_4r_90_yatagan.blk"
+    dmPart:t="antenna_target_tagging_02_dm"
+  }
+  fireDirecting{
+    dmPartMain:t="fire_control_room_01_dm"
+    dmPart:t="fire_director_01_dm"
+    measureAccuracy:r=1.0
+    targetLockTime:r=6.0
+    calcTime:r=3.0
+    rotationSpeed:r=20.0
+    shipIndicationOn:b=yes
+    triggerGroupUse{
+      primary:b=yes
+      secondary:b=no
+      machinegun:b=no
+    }
+  }
+  sensor{
+    blk:t="gamedata/sensors/naval/us_sonar_qc.blk"
+    boxPos:p3=0.0, -1.0, 0.0
+    sensorDmPartIndex:i=0
+  }
+  sensor{
+    blk:t="gamedata/sensors/naval/us_sonar_qc_passive.blk"
+    boxPos:p3=0.0, -1.0, 0.0
+    sensorDmPartIndex:i=0
   }
 }

@@ -37,24 +37,27 @@ const PILOT_UNITS = [
     folder: 'ships', country: 'country_china', branch: 'ships', unitClass: 'exp_destroyer', rank: 6,
     clone: 'ussr_destroyer_pr56_bravy', tags: 'ussr_destroyer_pr56_bravy',
     names: { en: 'Type 052D', zh: '052D 型驱逐舰' } },
-  { id: 'un_ussr_ai_sam_launcher_5p85se', ai: 'tankmodels/ussr_ai_sam_launcher_5p85se', chassis: 'ussr_tor_m1',
+  { id: 'un_ussr_ai_sam_launcher_5p85se', ai: 'tankmodels/ussr_ai_sam_launcher_5p85se', chassis: 'ussr_9a33bm3',
     folder: 'tankmodels', country: 'country_ussr', branch: 'army', unitClass: 'exp_SPAA', rank: 7,
     clone: 'ussr_tor_m1', tags: 'ussr_tor_m1',
     names: { en: 'S-300 launcher (5P85SE)', zh: 'S-300 发射车（5P85SE）' } },
-  { id: 'un_ussr_ai_sam_radar_5n63s', ai: 'tankmodels/ussr_ai_sam_radar_5n63s', chassis: 'ussr_tor_m1',
+  { id: 'un_ussr_ai_sam_radar_5n63s', ai: 'tankmodels/ussr_ai_sam_radar_5n63s', chassis: 'ussr_9a33bm3',
     folder: 'tankmodels', country: 'country_ussr', branch: 'army', unitClass: 'exp_SPAA', rank: 7,
     clone: 'ussr_tor_m1', tags: 'ussr_tor_m1',
     names: { en: 'S-300 radar (5N63S)', zh: 'S-300 雷达车（5N63S）' } },
-  { id: 'un_us_ai_sam_launcher_m901', ai: 'tankmodels/us_ai_sam_launcher_m901', chassis: 'us_m163_vulcan',
-    folder: 'tankmodels', country: 'country_usa', branch: 'army', unitClass: 'exp_SPAA', rank: 7,
+  { id: 'un_us_ai_sam_launcher_m901', ai: 'tankmodels/us_ai_sam_launcher_m901', chassis: 'us_nasams_launcher',
+    folder: 'tankmodels', country: 'country_usa', branch: 'army', unitClass: 'exp_SPAA', rank: 7, speed: 0,
     clone: 'us_m163_vulcan', tags: 'us_m163_vulcan',
     names: { en: 'Patriot launcher (M901)', zh: '爱国者 发射车（M901）' } },
-  { id: 'un_us_ai_sam_radar_an_mpq_53', ai: 'tankmodels/us_ai_sam_radar_an_mpq_53', chassis: 'us_m163_vulcan',
-    folder: 'tankmodels', country: 'country_usa', branch: 'army', unitClass: 'exp_SPAA', rank: 7,
+  { id: 'un_us_ai_sam_radar_an_mpq_53', ai: 'tankmodels/us_ai_sam_radar_an_mpq_53', chassis: 'us_nasams_fcs',
+    folder: 'tankmodels', country: 'country_usa', branch: 'army', unitClass: 'exp_SPAA', rank: 7, speed: 0,
     clone: 'us_m163_vulcan', tags: 'us_m163_vulcan',
     names: { en: 'Patriot radar (AN/MPQ-53)', zh: '爱国者 雷达车（AN/MPQ-53）' } },
 ];
-const CHASSIS_BLOCKS = ['VehiclePhys', 'ShipPhys', 'PhysSys', 'controlDevices', 'cockpit', 'tank_crew'];
+const CHASSIS_BLOCKS = [
+  'VehiclePhys', 'ShipPhys', 'PhysSys', 'controlDevices', 'cockpit', 'tank_crew',
+  'radarAnimations', 'sensors', 'antiAirComplexMenu',
+];
 const CHASSIS_PARAMS = [
   'moveType', 'maxFwdSpeed', 'maxRevSpeed', 'maxAngSpeed', 'maxAccel', 'maxDecel',
   'maxAngAccel', 'maxAngAccel0', 'maxAngAccelV', 'groundNormSmoothViscosity', 'minDistBetween',
@@ -379,7 +382,7 @@ console.log(JSON.stringify(stats, null, 2));
 
 
 /** Replace the AI hull's inert movement blocks and params with the chassis ones. */
-function mergePilotUnit(aiTree, chassisTree) {
+function mergePilotUnit(aiTree, chassisTree, speedOverride) {
   const merged = cloneBlock(aiTree, '');
   for (const name of CHASSIS_BLOCKS) {
     const source = findBlock(chassisTree, name);
@@ -391,6 +394,11 @@ function mergePilotUnit(aiTree, chassisTree) {
     const param = chassisTree.params.find((entry) => entry.name === name);
     if (param) setParam(merged, name, { ...param.value });
   }
+  // Trailer-mounted systems stay put; only self-propelled hulls take the chassis speed.
+  if (typeof speedOverride === 'number') {
+    setParam(merged, 'maxFwdSpeed', { type: 'real', value: speedOverride });
+    setParam(merged, 'maxRevSpeed', { type: 'real', value: speedOverride });
+  }
   return merged;
 }
 
@@ -401,7 +409,7 @@ function writePilotUnits(out) {
     const aiDoc = decodeBlk(getFile(acesArchive, 'gamedata/units/' + unit.ai + '.blk'), acesShared);
     const chassisDoc = decodeBlk(getFile(acesArchive, 'gamedata/units/' + chassisFolder + unit.chassis + '.blk'), acesShared);
     writeText(join(out, 'client/packs', ACES, 'gamedata/units', unit.folder, unit.id + '.blk'),
-      formatBlkText(mergePilotUnit(aiDoc, chassisDoc)));
+      formatBlkText(mergePilotUnit(aiDoc, chassisDoc, unit.speed)));
   }
   writeText(join(out, 'client/packs', ACES, 'gamedata/units/unitslist.blk.patch.blk'),
     ['// Register the rewritten unit files: the client indexes units through this list.']
