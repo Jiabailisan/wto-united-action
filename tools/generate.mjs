@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cloneBlock, decodeBlk, findBlock, formatBlkText, parseSharedNameMap, setParam } from './lib/blk/src/index.ts';
+import { decodeBlk, parseSharedNameMap } from './lib/blk/src/index.ts';
 import { readArchive, getFile, NAME_MAP_PATH } from './lib/vromfs/src/index.ts';
 import { BRANCH_OF_CLASS, CLASS_ORDER, BRANCH_ORDER } from '../shared/vehicle-classes.mjs';
 
@@ -27,41 +27,6 @@ const LANG = 'lang.vromfs.bin';
 const ATLASES = 'ui/atlases.vromfs.bin';
 const FLAG_SLOT = 'gameuiskin/flag_invisible.svg';
 const FLAG_ASSET = '#ui/gameuiskin#flag_invisible.svg';
-
-/**
- * Rewritten player vehicles: an AI hull (model, weapons, damage) merged with a playable chassis
- * (physics, crew, cockpit). The result is written as a normal text .blk, not an include.
- */
-const PILOT_UNITS = [
-  { id: 'un_cn_destroyer_type052d', ai: 'ships/cn_destroyer_type052d', chassis: 'ussr_destroyer_pr56_bravy',
-    folder: 'ships', country: 'country_china', branch: 'ships', unitClass: 'exp_destroyer', rank: 6,
-    clone: 'ussr_destroyer_pr56_bravy', tags: 'ussr_destroyer_pr56_bravy',
-    names: { en: 'Type 052D', zh: '052D 型驱逐舰' } },
-  { id: 'un_ussr_ai_sam_launcher_5p85se', ai: 'tankmodels/ussr_ai_sam_launcher_5p85se', chassis: 'germ_iris_slm_launcher', role: 'launcher',
-    folder: 'tankmodels', country: 'country_ussr', branch: 'army', unitClass: 'exp_SPAA', rank: 7,
-    clone: 'ussr_tor_m1', tags: 'ussr_tor_m1',
-    names: { en: 'S-300 launcher (5P85SE)', zh: 'S-300 发射车（5P85SE）' } },
-  { id: 'un_ussr_ai_sam_radar_5n63s', ai: 'tankmodels/ussr_ai_sam_radar_5n63s', chassis: 'germ_iris_slm_fcs', role: 'radar',
-    folder: 'tankmodels', country: 'country_ussr', branch: 'army', unitClass: 'exp_SPAA', rank: 7,
-    clone: 'ussr_tor_m1', tags: 'ussr_tor_m1',
-    names: { en: 'S-300 radar (5N63S)', zh: 'S-300 雷达车（5N63S）' } },
-  { id: 'un_us_ai_sam_launcher_m901', ai: 'tankmodels/us_ai_sam_launcher_m901', chassis: 'us_nasams_launcher', role: 'launcher',
-    folder: 'tankmodels', country: 'country_usa', branch: 'army', unitClass: 'exp_SPAA', rank: 7, speed: 0,
-    clone: 'us_m163_vulcan', tags: 'us_m163_vulcan',
-    names: { en: 'Patriot launcher (M901)', zh: '爱国者 发射车（M901）' } },
-  { id: 'un_us_ai_sam_radar_an_mpq_53', ai: 'tankmodels/us_ai_sam_radar_an_mpq_53', chassis: 'us_nasams_fcs', role: 'radar',
-    folder: 'tankmodels', country: 'country_usa', branch: 'army', unitClass: 'exp_SPAA', rank: 7, speed: 0,
-    clone: 'us_m163_vulcan', tags: 'us_m163_vulcan',
-    names: { en: 'Patriot radar (AN/MPQ-53)', zh: '爱国者 雷达车（AN/MPQ-53）' } },
-];
-
-const RADAR_BLOCKS = ['radarAnimations', 'sensors', 'antiAirComplexMenu'];
-const CHASSIS_PARAMS = [
-  'moveType', 'maxFwdSpeed', 'maxRevSpeed', 'maxAngSpeed', 'maxAccel', 'maxDecel',
-  'maxAngAccel', 'maxAngAccel0', 'maxAngAccelV', 'groundNormSmoothViscosity', 'minDistBetween',
-  'subclass', 'mass',
-];
-
 const PANEL_URL = 'http://{{LOCAL_ENDPOINT}}/mods/jiabailisan.united-action/panel';
 
 const UNIT_FOLDERS = {
@@ -164,7 +129,6 @@ if (args.dryRun) { console.log(JSON.stringify(stats, null, 2)); process.exit(0);
 
 writeText(join(out, 'client/packs', CHAR, 'config/shop.blk.patch.blk'), shopPatch(treeVehicles));
 writeText(join(out, 'client/packs', CHAR, 'config/rank.blk.patch.blk'), rankPatch());
-writePilotUnits(out);
 writeText(join(out, 'client/packs', ACES, 'config/gui.blk.patch.blk'), guiFlagPatch());
 writeText(join(out, 'client/packs', LANG, 'lang/_common_languages.csv.patch.csv'), countryCsvPatch());
 writeText(join(out, 'client/packs', LANG, 'lang/menu.csv.patch.csv'), menuCsvPatch());
@@ -348,12 +312,6 @@ for (const entry of pending) {
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, icon.bytes);
 }
-for (const unit of PILOT_UNITS) {
-  const target = join(out, 'assets', 'icons', unit.id.toLowerCase() + '.svg');
-  mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, branchPlaceholder(unit.branch));
-  icons.placeholder += 1;
-}
 stats.icons = icons.own + icons.model + icons.placeholder;
 stats.iconSources = icons;
 
@@ -377,79 +335,6 @@ writeText(join(out, 'assets', 'countries.json'), JSON.stringify(countries));
 console.log(JSON.stringify(stats, null, 2));
 
 // ------------------------------------------------------------------ helpers
-
-
-/** Replace the AI hull's inert movement blocks and params with the chassis ones. */
-
-/**
- * role 'radar' takes the radar stack from the template and marks the unit as radar;
- * role 'launcher' keeps only weapons and drops every radar block, as the stock split SAM does.
- */
-function mergePilotUnit(aiTree, chassisTree, speedOverride, role) {
-  const merged = cloneBlock(aiTree, '');
-  const movable = ['VehiclePhys', 'ShipPhys', 'PhysSys', 'controlDevices', 'cockpit', 'tank_crew'];
-  for (const name of movable) {
-    const source = findBlock(chassisTree, name);
-    if (!source) continue;
-    merged.blocks = merged.blocks.filter((block) => block.name !== name);
-    merged.blocks.push(cloneBlock(source));
-  }
-  for (const name of RADAR_BLOCKS) {
-    merged.blocks = merged.blocks.filter((block) => block.name !== name);
-    if (role !== 'radar') continue;
-    const source = findBlock(chassisTree, name);
-    if (source) merged.blocks.push(cloneBlock(source));
-  }
-  setParam(merged, 'onRadarAs', { type: 'string', value: role === 'radar' ? 'radar' : 'sam' });
-  for (const name of CHASSIS_PARAMS) {
-    const param = chassisTree.params.find((entry) => entry.name === name);
-    if (param) setParam(merged, name, { ...param.value });
-  }
-  // Trailer-mounted systems stay put; only self-propelled hulls take the chassis speed.
-  if (typeof speedOverride === 'number') {
-    setParam(merged, 'maxFwdSpeed', { type: 'real', value: speedOverride });
-    setParam(merged, 'maxRevSpeed', { type: 'real', value: speedOverride });
-  }
-  return merged;
-}
-
-function writePilotUnits(out) {
-  const acesShared = sharedNames(acesArchive);
-  for (const unit of PILOT_UNITS) {
-    const chassisFolder = unit.chassis.startsWith('ussr_destroyer') || unit.folder === 'ships' ? 'ships/' : 'tankmodels/';
-    const aiDoc = decodeBlk(getFile(acesArchive, 'gamedata/units/' + unit.ai + '.blk'), acesShared);
-    const chassisDoc = decodeBlk(getFile(acesArchive, 'gamedata/units/' + chassisFolder + unit.chassis + '.blk'), acesShared);
-    writeText(join(out, 'client/packs', ACES, 'gamedata/units', unit.folder, unit.id + '.blk'),
-      formatBlkText(mergePilotUnit(aiDoc, chassisDoc, unit.speed, unit.role)));
-  }
-  writeText(join(out, 'client/packs', ACES, 'gamedata/units/unitslist.blk.patch.blk'),
-    ['// Register the rewritten unit files: the client indexes units through this list.']
-      .concat(PILOT_UNITS.map((unit) => 'unitBlk:t = "' + unit.folder + '/' + unit.id + '.blk"'))
-      .join('\n') + '\n');
-
-  const cost = ['// Economy entries: cloned from a playable unit of the same nation.'];
-  for (const unit of PILOT_UNITS) {
-    cost.push('"@clone:' + unit.clone + '->' + unit.id + '" {');
-    cost.push('  country:t = "' + unit.country + '"');
-    cost.push('  unitClass:t = "' + unit.unitClass + '"');
-    cost.push('  rank:i = ' + unit.rank);
-    cost.push('  economicRank:i = ' + unit.rank);
-    cost.push('  reqAir:t = ""');
-    cost.push('}');
-  }
-  writeText(join(out, 'client/packs', CHAR, 'config/wpcost.blk.patch.blk'), cost.join('\n') + '\n');
-
-  const tags = ['// Unit tags for the rewritten units.'];
-  for (const unit of PILOT_UNITS) tags.push('"@clone:' + unit.tags + '->' + unit.id + '" {}');
-  writeText(join(out, 'client/packs', CHAR, 'config/unittags.blk.patch.blk'), tags.join('\n') + '\n');
-
-  const names = ['"<ID|readonly|noverify>";"<English>";"<Chinese>";"<HChinese>"'];
-  for (const unit of PILOT_UNITS) {
-    const { en, zh } = unit.names;
-    for (const suffix of ['_shop', '_0', '_1', '_2']) names.push('"' + unit.id + suffix + '";"' + en + '";"' + zh + '";"' + zh + '"');
-  }
-  writeText(join(out, 'client/packs', LANG, 'lang/units.csv.patch.csv'), names.join('\n') + '\n');
-}
 
 function rankPatch() {
   const lines = [
@@ -485,10 +370,8 @@ function shopPatch(list) {
     byBranch.get(vehicle.branch).push(vehicle);
   }
   for (const branch of BRANCH_ORDER) {
-    const entries = byBranch.get(branch) ?? [];
-    const pilots = PILOT_UNITS.filter((unit) => unit.branch === branch);
-    if (!entries.length && !pilots.length) continue;
-    // One block per branch: a second 'army { }' / 'ships { }' would make the client list the tab twice.
+    const entries = byBranch.get(branch);
+    if (!entries) continue;
     lines.push('  ' + branch + ' {');
     const byClass = new Map();
     for (const vehicle of entries) {
@@ -503,16 +386,6 @@ function shopPatch(list) {
         lines.push('        reqAir:t = ""');
         lines.push('      }');
       }
-      lines.push('    }');
-    }
-    // A pilot sits in its own range block: the tree derives an era from the block, and mixing
-    // it into a stock range of another rank hides it.
-    for (const unit of pilots) {
-      lines.push('    range {');
-      lines.push('      ' + unit.id + ' {');
-      lines.push('        rank:i = ' + unit.rank);
-      lines.push('        reqAir:t = ""');
-      lines.push('      }');
       lines.push('    }');
     }
     lines.push('  }');

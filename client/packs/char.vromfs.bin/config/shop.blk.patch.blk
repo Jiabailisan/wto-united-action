@@ -12,30 +12,6 @@ country_un {
         reqAir:t = ""
       }
     }
-    range {
-      un_ussr_ai_sam_launcher_5p85se {
-        rank:i = 7
-        reqAir:t = ""
-      }
-    }
-    range {
-      un_ussr_ai_sam_radar_5n63s {
-        rank:i = 7
-        reqAir:t = ""
-      }
-    }
-    range {
-      un_us_ai_sam_launcher_m901 {
-        rank:i = 7
-        reqAir:t = ""
-      }
-    }
-    range {
-      un_us_ai_sam_radar_an_mpq_53 {
-        rank:i = 7
-        reqAir:t = ""
-      }
-    }
   }
   aviation {
     range {
@@ -63,12 +39,6 @@ country_un {
     range {
       us_destroyer_clemson_litchfield {
         rank:i = 1
-        reqAir:t = ""
-      }
-    }
-    range {
-      un_cn_destroyer_type052d {
-        rank:i = 6
         reqAir:t = ""
       }
     }

@@ -38,19 +38,6 @@ report(read('server/index.ts').length > 0, 'server/index.ts');
 report(read('server/panel.html').includes('I18N') && read('server/panel.html').includes('ua-lang'), 'server/panel.html (bilingual)');
 report(read('client/packs/char.vromfs.bin/config/shop.blk.patch.blk').includes('country_un {'), 'client data generated', read('client/packs/char.vromfs.bin/config/shop.blk.patch.blk') ? '' : 'run: node tools/generate.mjs --game "<client>" --out .');
 report(read('client/packs/char.vromfs.bin/config/rank.blk.patch.blk').includes('country_un'), 'rank gates patch');
-  const pilots = ['un_cn_destroyer_type052d', 'un_ussr_ai_sam_launcher_5p85se', 'un_ussr_ai_sam_radar_5n63s', 'un_us_ai_sam_launcher_m901', 'un_us_ai_sam_radar_an_mpq_53'];
-  const unitText = (id) => {
-    for (const folder of ['ships', 'tankmodels']) {
-      const text = read('client/packs/aces.vromfs.bin/gamedata/units/' + folder + '/' + id + '.blk');
-      if (text) return text;
-    }
-    return '';
-  };
-  report(pilots.every((id) => unitText(id).includes('maxFwdSpeed')), 'rewritten pilot units have physics');
-  report(pilots.every((id) => unitText(id).includes('Weapon{')), 'rewritten pilot units keep their weapons');
-  report(pilots.every((id) => read('client/packs/char.vromfs.bin/config/shop.blk.patch.blk').includes(id + ' {')), 'rewritten pilot units are in the branch');
-  report(read('client/packs/aces.vromfs.bin/gamedata/units/unitslist.blk.patch.blk').includes('un_cn_destroyer_type052d'), 'rewritten pilot units are indexed');
-  report(pilots.every((id) => read('client/packs/lang.vromfs.bin/lang/units.csv.patch.csv').includes(id + '_shop')), 'rewritten pilot names');
 report(read('client/packs/aces.vromfs.bin/config/gui.blk.patch.blk').includes('country_un'), 'flag preset patch');
 report(read('client/packs/lang.vromfs.bin/lang/_common_languages.csv.patch.csv').includes('联合行动'), 'country name patch');
 report(read('client/packs/lang.vromfs.bin/lang/menu.csv.patch.csv').includes('unitedActionPanel'), 'menu label patch');
