@@ -245,6 +245,75 @@ try {
 if (originalConfigEarly !== null) writeFileSync(configPathEarly, originalConfigEarly);
 else rmSync(configPathEarly, { force: true });
 
+// ---------------------------------------------------------------- audit regressions
+const slotVehicleIn = (crew) => (crew.blocks.find((b) => b.name === 'aircrafts')?.params ?? []).find((p) => p.name === 'current')?.value.value ?? '';
+const crewIds = (profile) => profile.blocks.find((b) => b.name === 'crews').blocks.map((c) => c.name);
+const configPost = (slots) => JSON.parse(routes.get('/api/config')({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots }) }).body);
+
+// P1: a saved line-up must survive a server restart (the pending flag is persisted now)
+{
+  const p1 = profileOf(['us_m2a4']);
+  refreshHook(p1, 'user-restart');
+  post(['us_m2a4']);
+  const restarted = await import(pathToFileURL(join(modDir, 'server/index.ts')).href + '?restart=' + Date.now());
+  let rDatasets = null; let rRefresh = null;
+  restarted.default.setup({
+    modDir,
+    logger: { info() {}, warn() {} },
+    storage: { forPlayer(userId) { if (!stores.has(userId)) stores.set(userId, { value: undefined }); const slot = stores.get(userId); return { read: () => slot.value, write: (value) => { slot.value = value; } }; } },
+    hooks: { onDatasetsLoaded(fn) { rDatasets = fn; }, profile: { onRefresh(fn) { rRefresh = fn; } } },
+    routes: { http: { register() {} } },
+  });
+  rDatasets({ vehicles: [{ name: 'us_m2a4', rank: 1, unitClass: 'exp_tank', country: 'country_usa' }, { name: 'us_f2a', rank: 1, unitClass: 'exp_fighter', country: 'country_usa' }] });
+  const fresh = profileOf(['us_m2a4']);
+  rRefresh(fresh, 'user-restart');
+  const crews = fresh.blocks.find((b) => b.name === 'crews').blocks;
+  report(slotVehicleIn(crews[0]) === 'us_m2a4', 'saved line-up survives a server restart');
+}
+
+// P2a: shrinking and growing again must reopen the archived crews, not create new ones
+{
+  configPost(10);
+  const p2 = profileOf(['us_m2a4']);
+  refreshHook(p2, 'user-grow');
+  const before = crewIds(p2);
+  configPost(5);
+  refreshHook(p2, 'user-grow');
+  configPost(10);
+  refreshHook(p2, 'user-grow');
+  const after = crewIds(p2);
+  report(after.length === 10 && after.slice(0, 10).join() === before.slice(0, 10).join(), 'growing again reopens the archived crews', after.join(','));
+  report((p2.blocks.find((b) => b.name === 'wtoClosedCrews')?.blocks ?? []).length === 0, 'reopened crews leave the archive');
+  configPost(10);
+}
+
+// P2b: an empty slot keeps its position, so the vehicle below never changes crew
+{
+  const p3 = profileOf(['us_m2a4', 'us_f2a']);
+  refreshHook(p3, 'user-hole');
+  const saved = post([null, 'us_f2a']);
+  report(saved.vehicles.length === 2 && saved.vehicles[0] === null && saved.vehicles[1] === 'us_f2a', 'the panel can save an empty first slot', JSON.stringify(saved.vehicles));
+  refreshHook(p3, 'user-hole');
+  refreshHook(p3, 'user-hole');
+  const crews = p3.blocks.find((b) => b.name === 'crews').blocks;
+  report(slotVehicleIn(crews[0]) === '' && slotVehicleIn(crews[1]) === 'us_f2a', 'an empty slot keeps its position after a refresh');
+  report(JSON.stringify(JSON.parse(lineupRoute({ method: 'GET', path: '/api/lineup', query: { player: 'user-hole' } }).body).vehicles) === JSON.stringify([null, 'us_f2a']), 'the hole is not compacted away in storage');
+  post(['us_m2a4']);
+  refreshHook(p3, 'user-hole');
+}
+
+// P2c: a vehicle lost between saving and applying is dropped at apply time
+{
+  const p4 = profileOf(['us_f2a']);
+  refreshHook(p4, 'user-lost');
+  post(['us_f2a']);
+  p4.blocks.find((b) => b.name === 'hangar').blocks = [];
+  refreshHook(p4, 'user-lost');
+  const crews = p4.blocks.find((b) => b.name === 'crews').blocks;
+  report(slotVehicleIn(crews[0]) === '', 'an unowned vehicle is not written into a crew');
+  report(JSON.stringify(stores.get('user-lost').value.vehicles) === '[]', 'the stored line-up drops the unowned vehicle');
+}
+
 // applying a slotbar preset changes crews without telling the panel: that must be adopted
 const adoptProfile = { name: 'profile', params: [], blocks: [{ name: 'hangar', params: [], blocks: [{ name: 'us_m2a4', params: [], blocks: [] }, { name: 'us_f2a', params: [], blocks: [] }] }] };
 refreshHook(adoptProfile, 'user-adopt');

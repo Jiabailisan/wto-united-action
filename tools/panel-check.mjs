@@ -271,6 +271,12 @@ boot({ vehicles: { ready: true, slots: 10, vehicles: [] }, lineup: { slots: 10, 
 await tick();
 check('normal size keeps the wide cards', document.getElementById('slots').getAttribute('data-dense') === 'no');
 
+// scenario 12: an empty slot keeps its position instead of shifting the vehicles above it
+boot({ vehicles: { ready: true, slots: 10, vehicles: [{ name: 'us_m2a4', rank: 1, unitClass: 'exp_tank', country: 'country_usa', owned: true }] }, lineup: { slots: 10, vehicles: [null, 'us_m2a4'] }, session: { player: 'A', players: ['A'] } });
+await tick();
+const slotEls = document.getElementById('slots').children;
+check('a hole keeps its slot', slotEls[0].className.indexOf('filled') < 0 && slotEls[1].className.indexOf('filled') >= 0, slotEls[0].className + ' | ' + slotEls[1].className);
+
 if (failures > 0) {
   console.log('\n' + failures + ' panel check(s) failed');
   process.exit(1);

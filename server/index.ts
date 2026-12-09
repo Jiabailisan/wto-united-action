@@ -50,9 +50,8 @@ export default {
       ctx.logger.info('united-action: line-up slots = ' + UN_SLOTS);
     }
     const known = new Set<string>();
-    const pendingApply = new Set<string>();
     const ownedByUser = new Map<string, Set<string>>();
-    const lineups = new Map<string, string[]>();
+    const lineups = new Map<string, (string | null)[]>();
     let catalogue: VehicleInfo[] = [];
     let activeUserId: string | null = null;
     const labels = readJson<Record<string, { zh?: string; en?: string }>>(ctx, 'assets/names.json') ?? {};
@@ -60,15 +59,20 @@ export default {
 
     const owned = (userId: string): Set<string> => ownedByUser.get(userId) ?? new Set<string>();
 
-    /** The player's line-up, loaded from that player's own storage on first use. */
-    const lineupOf = (userId: string): string[] => {
+    /**
+     * The player's line-up, loaded from that player's own storage on first use. Entries are aligned
+     * with the crew slots: null keeps a slot empty instead of letting later vehicles move down, so a
+     * vehicle never changes the crew (and the trained skills) it belongs to.
+     */
+    const lineupOf = (userId: string): (string | null)[] => {
       const cached = lineups.get(userId);
       if (cached) return cached;
-      const stored = ctx.storage.forPlayer(userId).read<{ vehicles: string[] }>()?.vehicles ?? [];
-      const fresh = stored.filter((name) => typeof name === 'string');
+      const stored = ctx.storage.forPlayer(userId).read<{ vehicles?: unknown[] }>()?.vehicles ?? [];
+      const fresh = normalizeLineup(stored);
       lineups.set(userId, fresh);
       return fresh;
     };
+    const storageOf = (userId: string) => ctx.storage.forPlayer(userId);
 
     ctx.hooks.onDatasetsLoaded((datasets) => {
       catalogue = datasets.vehicles
@@ -99,23 +103,24 @@ export default {
       }
 
       const stored = lineupOf(userId);
-      if (pendingApply.has(userId)) {
-        // The panel just saved: push its line-up into the crews.
-        pendingApply.delete(userId);
-        for (let i = 0; i < crews.length; i += 1) {
-          if (stored[i] === undefined) clearSlot(crews[i]);
-          else putVehicle(crews[i], stored[i]);
-        }
+      const pending = storageOf(userId).read<{ pending?: unknown }>()?.pending === true;
+      if (pending) {
+        // The panel just saved: push its line-up into the crews. Ownership is re-checked here
+        // because the player may have lost a vehicle between saving and this refresh.
+        const checked = trimHoles(stored.map((name) => (name && hangar.has(name) && known.has(name) ? name : null)));
+        applyLineup(crews, checked);
+        lineups.set(userId, checked);
+        storageOf(userId).write({ vehicles: checked, pending: false });
         return;
       }
 
       // Otherwise the game is the source of truth: applying a slotbar preset, moving a vehicle by
       // hand or clearing a slot has to be adopted, not overwritten, or the client asserts that the
       // crew units were not changed.
-      const adopted = crews.map((crew) => crewVehicleOf(crew) ?? '').filter((name) => name !== '');
+      const adopted = trimHoles(crews.map((crew) => crewVehicleOf(crew) ?? null));
       if (JSON.stringify(adopted) !== JSON.stringify(stored)) {
         lineups.set(userId, adopted);
-        ctx.storage.forPlayer(userId).write({ vehicles: adopted });
+        storageOf(userId).write({ vehicles: adopted, pending: false });
       }
     });
 
@@ -185,10 +190,12 @@ export default {
       const list = (parsed as { vehicles?: unknown }).vehicles;
       if (!Array.isArray(list)) return json(400, { ok: false, error: 'BAD_REQUEST' });
       const hangar = owned(player);
-      const accepted = list.filter((name): name is string => typeof name === 'string' && known.has(name) && hangar.has(name)).slice(0, UN_SLOTS);
+      // null keeps a slot empty: the panel sends it so a vehicle above never shifts down a crew.
+      const accepted: (string | null)[] = list
+        .slice(0, UN_SLOTS)
+        .map((name) => (typeof name === 'string' && name !== '' && known.has(name) && hangar.has(name) ? name : null));
       lineups.set(player, accepted);
-      pendingApply.add(player);
-      ctx.storage.forPlayer(player).write({ vehicles: accepted });
+      ctx.storage.forPlayer(player).write({ vehicles: accepted, pending: true });
       return json(200, { ok: true, player, vehicles: accepted });
     });
     ctx.routes.http.register('/status', () => json(200, {
@@ -285,6 +292,22 @@ function ensureCrewSlots(profile: Blk, slots: number): Blk[] {
   const crews = ensureBlock(profile, 'crews');
   let next = nextCrewId(profile);
   let united = crews.blocks.filter((crew) => /^c\d+$/.test(crew.name) && crewCountry(crew) === COUNTRY);
+
+  // Growing again after a shrink: reopen the slots that were parked in wtoClosedCrews, so the crew
+  // id, its skills and its training history survive instead of becoming a fresh empty crew.
+  const closed = findBlock(profile, 'wtoClosedCrews');
+  if (closed) {
+    const archived = closed.blocks
+      .filter((crew) => /^c\d+$/.test(crew.name) && crewCountry(crew) === COUNTRY)
+      .sort((a, b) => Number(a.name.slice(1)) - Number(b.name.slice(1)));
+    while (united.length < slots && archived.length > 0) {
+      const crew = archived.shift()!;
+      closed.blocks = closed.blocks.filter((block) => block !== crew);
+      crews.blocks.push(crew);
+      united = [...united, crew];
+    }
+  }
+
   while (united.length < slots) {
     const crew: Blk = {
       name: 'c' + next,
@@ -296,6 +319,27 @@ function ensureCrewSlots(profile: Blk, slots: number): Blk[] {
     next += 1;
   }
   return united.slice(0, slots);
+}
+
+/** Accept only real vehicle names; anything else keeps the slot empty (null). */
+function normalizeLineup(stored: readonly unknown[]): (string | null)[] {
+  return trimHoles(stored.map((name) => (typeof name === 'string' && name !== '' ? name : null)));
+}
+
+/** Drop trailing empty slots; holes in the middle stay so crew indices keep their meaning. */
+function trimHoles(list: readonly (string | null)[]): (string | null)[] {
+  let end = list.length;
+  while (end > 0 && list[end - 1] === null) end -= 1;
+  return list.slice(0, end);
+}
+
+/** Write a positional line-up into the crews: null empties the slot, a name fills it. */
+function applyLineup(crews: readonly Blk[], lineup: readonly (string | null)[]): void {
+  for (let i = 0; i < crews.length; i += 1) {
+    const name = lineup[i];
+    if (name === undefined || name === null) clearSlot(crews[i]);
+    else putVehicle(crews[i], name);
+  }
 }
 
 /** The vehicle currently sitting in a crew slot, if any. */

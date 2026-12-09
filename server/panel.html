@@ -147,7 +147,7 @@ function buildSlots(n) {
     el.onclick = function () {
       var n2 = Number(this.getAttribute('data-i'));
       if (!chosen[n2]) return;
-      chosen.splice(n2, 1);
+      chosen[n2] = null; // keep the index: the slot stays empty instead of shifting the rest
       revision += 1;
       chosenSeq += 1;
       dirty = true;
@@ -318,9 +318,13 @@ $('grid').addEventListener('click', function (e) {
   if (card.getAttribute('data-owned') !== '1') { $('msg').textContent = t('unownedHint'); return; }
   var name = card.getAttribute('data-n');
   var i = chosen.indexOf(name);
-  if (i >= 0) chosen.splice(i, 1);
-  else if (chosen.length < SLOTS) chosen.push(name);
-  else { $('msg').textContent = t('limit')(); return; }
+  if (i >= 0) chosen[i] = null;
+  else {
+    var hole = chosen.indexOf(null);
+    if (hole >= 0) chosen[hole] = name;
+    else if (chosen.length < SLOTS) chosen.push(name);
+    else { $('msg').textContent = t('limit')(); return; }
+  }
   revision += 1;
   chosenSeq += 1;
   dirty = true;
@@ -506,7 +510,7 @@ $('save').onclick = function () {
       // monotonic so a later comparison cannot accidentally match an older value.
       chosenSeq += 1;
       dirty = false;
-      $('msg').textContent = t('saved')(chosen.length);
+      $('msg').textContent = t('saved')(chosen.filter(Boolean).length);
     } else {
       // Edits arrived while saving: deliver them to the server on the next save, keep them now.
       $('msg').textContent = t('draft');
