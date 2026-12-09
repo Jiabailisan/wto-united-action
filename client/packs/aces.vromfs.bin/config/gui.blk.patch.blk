@@ -1,0 +1,6 @@
+// Register the United Action flag in the texture preset table used for country icons.
+"@override:texture_presets" {
+  "@override:default" {
+    country_un:t = "#ui/gameuiskin#flag_invisible.svg"
+  }
+}
