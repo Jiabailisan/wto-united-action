@@ -373,6 +373,3 @@ function sharedNames(archive) {
   const names = archive.files.has(NAME_MAP_PATH) ? parseSharedNameMap(getFile(archive, NAME_MAP_PATH), dictionary).names : [];
   return { names, dictionary };
 }
-// The run rewrites united-action.config.json; restore the user's value now that every check is done.
-if (originalConfigEarly !== null) writeFileSync(configPathEarly, originalConfigEarly);
-else rmSync(configPathEarly, { force: true });
