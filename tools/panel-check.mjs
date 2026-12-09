@@ -42,8 +42,8 @@ class El {
   querySelectorAll() { return []; }
   addEventListener() {}
   removeEventListener() {}
-  setAttribute() {}
-  getAttribute() { return null; }
+  setAttribute(key, value) { this._attrs = this._attrs || {}; this._attrs[key] = String(value); }
+  getAttribute(key) { return (this._attrs && this._attrs[key] !== undefined) ? this._attrs[key] : null; }
   remove() {}
   closest() { return null; }
 }
@@ -261,6 +261,15 @@ slotInput.onchange.call({ value: '12' });
 await tick();
 check('changing the slot count posts to /config', posts.some((p) => p.key === 'config' && p.body.slots === 12), JSON.stringify(posts));
 check('strip rebuilds from the new value', document.getElementById('slots').children.length === 20 || document.getElementById('slots').children.length === 12, String(document.getElementById('slots').children.length));
+
+// scenario 11: a long strip stays on one scrollable row and switches to compact cards
+boot({ vehicles: { ready: true, slots: 20, vehicles: [] }, lineup: { slots: 20, vehicles: [] }, session: { player: 'A', players: ['A'] } });
+await tick();
+check('strip goes dense for many slots', document.getElementById('slots').getAttribute('data-dense') === 'yes');
+check('all twenty slots are present', document.getElementById('slots').children.length === 20);
+boot({ vehicles: { ready: true, slots: 10, vehicles: [] }, lineup: { slots: 10, vehicles: [] }, session: { player: 'A', players: ['A'] } });
+await tick();
+check('normal size keeps the wide cards', document.getElementById('slots').getAttribute('data-dense') === 'no');
 
 if (failures > 0) {
   console.log('\n' + failures + ' panel check(s) failed');

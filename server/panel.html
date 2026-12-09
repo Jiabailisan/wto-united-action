@@ -7,8 +7,10 @@ body{margin:0;font:14px/1.45 system-ui,"Microsoft YaHei",sans-serif;background:v
 header{padding:12px 22px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);z-index:5}
 h1{font-size:16px;margin:0;font-weight:600;display:flex;align-items:center;gap:8px}
 h1 img{height:22px}
-#slots{display:flex;gap:8px;flex-wrap:wrap}
-.slot{width:90px;height:68px;border:1px dashed var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--dim);font-size:11px;cursor:pointer;overflow:hidden;background:#12181f}
+#slots{display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-width:min(74vw,1240px);padding-bottom:2px;scrollbar-width:thin}
+#slots[data-dense=yes] .slot{width:72px;height:60px}
+#slots[data-dense=yes] .slot img{height:24px}
+.slot{flex:0 0 auto;width:90px;height:68px;border:1px dashed var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--dim);font-size:11px;cursor:pointer;overflow:hidden;background:#12181f}
 .slot.filled{border-style:solid;border-color:var(--sel);color:var(--txt)}
 .slot img{height:30px;max-width:78px;object-fit:contain}
 .slot span{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -132,6 +134,9 @@ var slotEls = [];
 function buildSlots(n) {
   SLOTS = n;
   if ($('slots')) $('slots').value = String(n);
+  // Many slots would otherwise stack and push the whole header down: keep one scrollable row and
+  // shrink the cards a little once the strip gets long.
+  if ($('slots')) $('slots').setAttribute('data-dense', n > 16 ? 'yes' : 'no');
   $('slots').innerHTML = '';
   slotEls = [];
   for (var i = 0; i < SLOTS; i++) {
