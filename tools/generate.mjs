@@ -509,10 +509,10 @@ function splitCsvLine(line) {
   return fields;
 }
 
-function clean(value) { return stripGlyphs((value || '').replace(/\u200b/g, '').trim()); }
+/** Gaijin prefixes shared vehicle names with U+2417 (nation glyph) and hides U+200B in some rows. */
+function stripGlyphs(value) { return String(value ?? '').replace(/[\u2417\u200b]/g, '').trim(); }
 
-/** Gaijin prefixes shared vehicle names with U+2417 (the nation glyph). */
-function stripGlyphs(value) { return String(value).replace(/[\u2417\u200b]/g, '').trim(); }
+function clean(value) { return stripGlyphs(value); }
 
 function localizedName(id, suffix) {
   const row = unitsCsv.rows.get(id + suffix);

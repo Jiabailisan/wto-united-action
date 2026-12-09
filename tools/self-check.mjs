@@ -87,6 +87,16 @@ const configPathEarly = join(modDir, 'united-action.config.json');
 const originalConfigEarly = existsSync(configPathEarly) ? readFileSync(configPathEarly, 'utf8') : null;
 writeFileSync(configPathEarly, JSON.stringify({ slots: 10 }) + '\n');
 
+// Every exit path has to give the player's file back: a failing check must not leave the test
+// value behind, and the exit hook also covers an unexpected throw.
+const restoreConfig = () => {
+  try {
+    if (originalConfigEarly !== null) writeFileSync(configPathEarly, originalConfigEarly);
+    else rmSync(configPathEarly, { force: true });
+  } catch { /* nothing sensible to do while exiting */ }
+};
+process.on('exit', restoreConfig);
+
 const server = await import(pathToFileURL(join(modDir, 'server/index.ts')).href);
 const stores = new Map();
 const routes = new Map();
@@ -353,7 +363,7 @@ report(JSON.parse(lineupRoute({ method: 'GET', path: '/api/lineup', query: { pla
 
 if (problems.length > 0) {
   console.log('\n' + problems.length + ' problem(s)');
-  process.exit(1);
+  process.exitCode = 1;
 }
 console.log('\nself-check passed');
 
