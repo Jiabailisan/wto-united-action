@@ -6,3 +6,18 @@
 "@override:country" {
   c:t = "country_un"
 }
+// Crew slot prices beyond the stock table (slot0..slot10), so a line-up larger than 11 slots
+// still has a price entry the client can look up. united-action.config.json controls how many
+// slots the branch actually uses.
+"@override:crew_slots" {
+  "@clone:slot10->slot11" {}
+  "@clone:slot11->slot12" {}
+  "@clone:slot12->slot13" {}
+  "@clone:slot13->slot14" {}
+  "@clone:slot14->slot15" {}
+  "@clone:slot15->slot16" {}
+  "@clone:slot16->slot17" {}
+  "@clone:slot17->slot18" {}
+  "@clone:slot18->slot19" {}
+  "@clone:slot19->slot20" {}
+}

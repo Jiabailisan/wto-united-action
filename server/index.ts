@@ -9,7 +9,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { branchOfClass } from '../shared/vehicle-classes.mjs';
 
-const UN_SLOTS = 10;
+/** Default line-up size; united-action.config.json can raise it (1..MAX_UN_SLOTS). */
+const DEFAULT_UN_SLOTS = 10;
+const MAX_UN_SLOTS = 20;
 const COUNTRY = 'country_un';
 
 interface BlkValue { readonly type?: string; readonly value?: unknown }
@@ -41,6 +43,12 @@ interface ModContext {
 
 export default {
   setup(ctx: ModContext) {
+    let UN_SLOTS = DEFAULT_UN_SLOTS;
+    const configured = readJson<{ slots?: unknown }>(ctx, 'united-action.config.json')?.slots;
+    if (typeof configured === 'number' && Number.isFinite(configured)) {
+      UN_SLOTS = Math.min(MAX_UN_SLOTS, Math.max(1, Math.trunc(configured)));
+      ctx.logger.info('united-action: line-up slots = ' + UN_SLOTS);
+    }
     const known = new Set<string>();
     const ownedByUser = new Map<string, Set<string>>();
     const lineups = new Map<string, string[]>();
@@ -77,7 +85,7 @@ export default {
 
     ctx.hooks.profile.onRefresh((profile, userId) => {
       activeUserId = userId;
-      const crews = ensureCrewSlots(profile);
+      const crews = ensureCrewSlots(profile, UN_SLOTS);
       const hangar = new Set((findBlock(profile, 'hangar')?.blocks ?? []).map((block) => block.name));
       ownedByUser.set(userId, hangar);
 
@@ -234,12 +242,12 @@ function nextCrewId(profile: Blk): number {
   return max + 1;
 }
 
-/** The branch's crew slots, created up to UN_SLOTS. */
-function ensureCrewSlots(profile: Blk): Blk[] {
+/** The branch's crew slots, created up to the configured line-up size. */
+function ensureCrewSlots(profile: Blk, slots: number): Blk[] {
   const crews = ensureBlock(profile, 'crews');
   let next = nextCrewId(profile);
   let united = crews.blocks.filter((crew) => /^c\d+$/.test(crew.name) && crewCountry(crew) === COUNTRY);
-  while (united.length < UN_SLOTS) {
+  while (united.length < slots) {
     const crew: Blk = {
       name: 'c' + next,
       params: [{ name: 'country', value: { type: 'string', value: COUNTRY } }],
@@ -249,7 +257,7 @@ function ensureCrewSlots(profile: Blk): Blk[] {
     united = [...united, crew];
     next += 1;
   }
-  return united.slice(0, UN_SLOTS);
+  return united.slice(0, slots);
 }
 
 function clearSlot(crew: Blk): void {

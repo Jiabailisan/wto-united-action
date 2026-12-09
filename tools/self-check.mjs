@@ -71,6 +71,10 @@ if (gameArg) {
   const known = new Set(wpcost.blocks.map((block) => block.name));
   const missing = listed.filter((id) => !known.has(id));
   report(missing.length === 0, 'every tree entry exists in wpcost.blk', missing.slice(0, 5).join(','));
+  const rank = decodeBlk(getFile(char, 'config/rank.blk'), sharedNames(char));
+  const crewSlots = rank.blocks.find((b) => b.name === 'crew_slots');
+  const slotNames = (crewSlots?.blocks ?? []).map((b) => b.name);
+  report(slotNames.includes('slot0') && slotNames.includes('slot10'), 'crew slot table can be extended', slotNames.slice(-3).join(','));
 }
 
 // ------------------------------------------------------------------ server behaviour
@@ -198,6 +202,43 @@ if (existsSync(panelCheck)) {
   } catch {
     report(false, 'panel state machine', 'run node tools/panel-check.mjs to see the details');
   }
+}
+
+// configurable line-up size: united-action.config.json drives how many crews are created
+const configPath = join(modDir, 'united-action.config.json');
+const originalConfig = existsSync(configPath) ? readFileSync(configPath, 'utf8') : null;
+try {
+  writeFileSync(configPath, JSON.stringify({ slots: 20 }));
+  const sized = await import(pathToFileURL(join(modDir, 'server/index.ts')).href + '?slots=20');
+  let sizedDatasets, sizedRefresh;
+  sized.default.setup({
+    modDir,
+    logger: { info() {}, warn() {} },
+    storage: { forPlayer: () => ({ read: () => undefined, write() {} }) },
+    hooks: { onDatasetsLoaded(fn) { sizedDatasets = fn; }, profile: { onRefresh(fn) { sizedRefresh = fn; } } },
+    routes: { http: { register() {} } },
+  });
+  sizedDatasets({ vehicles: [{ name: 'us_m2a4', rank: 1, unitClass: 'exp_tank', country: 'country_usa' }] });
+  const wide = { name: 'profile', params: [], blocks: [{ name: 'hangar', params: [], blocks: [{ name: 'us_m2a4', params: [], blocks: [] }] }] };
+  sizedRefresh(wide, 'user-wide');
+  report((wide.blocks.find((b) => b.name === 'crews')?.blocks ?? []).length === 20, 'configurable line-up size');
+
+  writeFileSync(configPath, JSON.stringify({ slots: 999 }));
+  const clamped = await import(pathToFileURL(join(modDir, 'server/index.ts')).href + '?slots=999');
+  let clampedDatasets, clampedRefresh;
+  clamped.default.setup({
+    modDir,
+    logger: { info() {}, warn() {} },
+    storage: { forPlayer: () => ({ read: () => undefined, write() {} }) },
+    hooks: { onDatasetsLoaded(fn) { clampedDatasets = fn; }, profile: { onRefresh(fn) { clampedRefresh = fn; } } },
+    routes: { http: { register() {} } },
+  });
+  clampedDatasets({ vehicles: [{ name: 'us_m2a4', rank: 1, unitClass: 'exp_tank', country: 'country_usa' }] });
+  const wide2 = { name: 'profile', params: [], blocks: [{ name: 'hangar', params: [], blocks: [] }] };
+  clampedRefresh(wide2, 'user-clamped');
+  report((wide2.blocks.find((b) => b.name === 'crews')?.blocks ?? []).length === 20, 'slot count is clamped to 20');
+} finally {
+  if (originalConfig !== null) writeFileSync(configPath, originalConfig);
 }
 
 if (problems.length > 0) {

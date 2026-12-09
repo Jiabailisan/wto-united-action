@@ -35,7 +35,7 @@ class El {
     this.disabled = false;
   }
   get innerHTML() { return this._html; }
-  set innerHTML(v) { this._html = v; }
+  set innerHTML(v) { this._html = v; if (v === '') this.children = []; }
   appendChild(child) { this.children.push(child); }
   insertAdjacentHTML(_pos, v) { this._html += v; }
   querySelector() { return null; }
@@ -244,6 +244,11 @@ check('button appends the next page', document.getElementById('count').textConte
 document.getElementById('moreBtn').onclick();
 check('last page completes the list', document.getElementById('count').textContent.indexOf('700 / 700') >= 0, document.getElementById('count').textContent);
 check('button hides when everything is shown', document.getElementById('moreWrap').style.display === 'none');
+
+// scenario 9: the slot strip follows the count the server reports
+boot({ vehicles: { ready: true, slots: 20, vehicles: [] }, lineup: { slots: 20, vehicles: [] }, session: { player: 'A', players: ['A'] } });
+await tick();
+check('slot strip follows the server', document.getElementById('slots').children.length === 20, String(document.getElementById('slots').children.length));
 
 if (failures > 0) {
   console.log('\n' + failures + ' panel check(s) failed');

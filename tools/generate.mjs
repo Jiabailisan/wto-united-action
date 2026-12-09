@@ -281,7 +281,7 @@ console.log(JSON.stringify(stats, null, 2));
 // ------------------------------------------------------------------ helpers
 
 function rankPatch() {
-  return [
+  const lines = [
     '// Rank gate table and country list entries for the branch: a country missing from either is a',
     '// null lookup the shop walks into when the branch is opened.',
     '"@override:needBuyToOpenNextInEra" {',
@@ -290,8 +290,16 @@ function rankPatch() {
     '"@override:country" {',
     '  c:t = "country_un"',
     '}',
-    '',
-  ].join('\n');
+    '// Crew slot prices beyond the stock table (slot0..slot10), so a line-up larger than 11 slots',
+    '// still has a price entry the client can look up. united-action.config.json controls how many',
+    '// slots the branch actually uses.',
+    '"@override:crew_slots" {',
+  ];
+  for (let i = 11; i <= 20; i += 1) {
+    lines.push('  "@clone:slot' + (i - 1) + '->slot' + i + '" {}');
+  }
+  lines.push('}');
+  return lines.join('\n') + '\n';
 }
 
 function shopPatch(list) {

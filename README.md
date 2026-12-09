@@ -53,7 +53,9 @@
 - **多账号**：队列与拥有状态按账号隔离；检测到多个已读档账号时须在标题栏选择，切换后自动载入该账号队列，加载完成前保存按钮禁用。
   **Accounts**: line-ups and ownership are per account; with several accounts the header asks you to pick one, switching loads that account's queue, and Save stays disabled until it has loaded.
 - **刷新与分页**：列表分批加载（300/次），可点下方「加载更多」或滚动到底继续；「刷新」按钮或切回标签页只更新拥有状态与目录，不覆盖未保存的编辑。
+- **队列长度**：默认 10 个乘员槽；在模组目录的 `united-action.config.json` 里改 `"slots"`（1–20，越界自动收敛）后重启游戏生效，面板与服务端同时按新数量工作。
   **Refresh & paging**: the grid loads 300 at a time - use the **Load more** button or scroll to the bottom; the refresh button or returning to the tab only updates ownership and the catalogue, never an unsaved draft.
+  **Line-up size**: 10 crew slots by default; change `"slots"` in `united-action.config.json` (1-20, clamped) inside the mod folder and restart the game - the panel and the server both follow it.
   **Refresh**: the button or returning to the tab only updates ownership and the catalogue; unsaved edits are kept.
 
 ## 文件结构 / Layout
@@ -61,6 +63,7 @@
 ```text
 wto-united-action/
 ├─ mod.jsonc
+├─ united-action.config.json          队列长度等运行时配置 / runtime config
 ├─ server/{index.ts, panel.html}        乘员槽与队列同步、图形化面板 / crew slots + panel
 ├─ shared/vehicle-classes.mjs           车种→军种映射 / class → branch map
 ├─ client/packs/                        shop / rank / gui.blk 补丁、国名、旗帜

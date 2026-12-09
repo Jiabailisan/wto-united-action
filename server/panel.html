@@ -76,7 +76,7 @@ var I18N = {
     failed: function (code) { return '保存失败：' + code; },
     unowned: '未拥有', unownedHint: '这辆还没有获得，先研发/购买后才能进队列',
     draft: '有未保存的改动，已保留当前选择',
-    limit: '最多 ' + SLOTS + ' 辆',
+    limit: function () { return '最多 ' + SLOTS + ' 辆'; },
     errors: { NO_CATALOGUE: '服务器还没读到大名单，进一次机库再保存', NO_PROFILE: '还没读到你的档案，先进入一次游戏', NO_ACCOUNT: '检测到多个账号，请先在标题栏选择要编辑的账号', LOADING: '正在加载该账号的队列，请稍候', BAD_JSON: '请求格式错误', BAD_REQUEST: '缺少 vehicles 列表', NETWORK: '无法连接本地服务器' }
   },
   en: {
@@ -94,7 +94,7 @@ var I18N = {
     failed: function (code) { return 'Save failed: ' + code; },
     unowned: 'Not owned', unownedHint: 'You do not own this vehicle yet - research or buy it first',
     draft: 'Unsaved changes kept',
-    limit: SLOTS + ' vehicles at most',
+    limit: function () { return SLOTS + ' vehicles at most'; },
     errors: { NO_CATALOGUE: 'The server has not loaded the vehicle list yet - enter the hangar once', NO_PROFILE: 'No profile read yet - enter the game once', NO_ACCOUNT: 'More than one account found: pick the one to edit in the header', LOADING: 'Loading this account line-up, please wait', BAD_JSON: 'Malformed request', BAD_REQUEST: 'vehicles[] is required', NETWORK: 'Cannot reach the local server' }
   }
 };
@@ -121,21 +121,42 @@ function countryLabel(id) { return pick(countries[id], String(id || '').replace(
 function withPlayer(path) { return API + path + (player ? '?player=' + encodeURIComponent(player) : ''); }
 
 var slotEls = [];
-for (var i = 0; i < SLOTS; i++) {
-  var el = document.createElement('div');
-  el.className = 'slot';
-  el.setAttribute('data-i', String(i));
-  el.onclick = function () {
-    var n = Number(this.getAttribute('data-i'));
-    if (!chosen[n]) return;
-    chosen.splice(n, 1);
+
+/** Rebuild the slot strip for n slots; the count comes from the server config. */
+function buildSlots(n) {
+  SLOTS = n;
+  $('slots').innerHTML = '';
+  slotEls = [];
+  for (var i = 0; i < SLOTS; i++) {
+    var el = document.createElement('div');
+    el.className = 'slot';
+    el.setAttribute('data-i', String(i));
+    el.onclick = function () {
+      var n2 = Number(this.getAttribute('data-i'));
+      if (!chosen[n2]) return;
+      chosen.splice(n2, 1);
+      revision += 1;
+      chosenSeq += 1;
+      dirty = true;
+      refreshSelectionMarks();
+    };
+    $('slots').appendChild(el);
+    slotEls.push(el);
+  }
+}
+buildSlots(SLOTS);
+
+/** Adopt the slot count the server reports, dropping any selection that no longer fits. */
+function applyServerSlots(slots) {
+  var count = Number(slots);
+  if (!count || count < 1 || count === SLOTS) return;
+  buildSlots(count);
+  if (chosen.length > count) {
+    chosen = chosen.slice(0, count);
     revision += 1;
     chosenSeq += 1;
     dirty = true;
-    refreshSelectionMarks();
-  };
-  $('slots').appendChild(el);
-  slotEls.push(el);
+  }
 }
 
 function applyStaticText() {
@@ -284,7 +305,7 @@ $('grid').addEventListener('click', function (e) {
   var i = chosen.indexOf(name);
   if (i >= 0) chosen.splice(i, 1);
   else if (chosen.length < SLOTS) chosen.push(name);
-  else { $('msg').textContent = t('limit'); return; }
+  else { $('msg').textContent = t('limit')(); return; }
   revision += 1;
   chosenSeq += 1;
   dirty = true;
@@ -372,6 +393,7 @@ function loadData() {
     all = (res[0] && res[0].vehicles) || [];
     countries = res[1] || {};
     names = res[2] || {};
+    applyServerSlots(res[0] && res[0].slots);
     // Adopt the server line-up only if the user did not edit while the request was in flight.
     var loaded = !!(res[3] && Array.isArray(res[3].vehicles));
     if (loaded) lineupLoaded = true;
