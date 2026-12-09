@@ -6,7 +6,7 @@
 - Version: `1.0.0`
 - Author: `Jiabailisan`
 - Target: `WT-Offline` (`format: 1`, `api_version: "0.1-experimental"`, `2.61.0.*`)
-- License: [AGPL-3.0](LICENSE)（`tools/lib` 复用自 [WT-Offline](https://git.wto-project.net/Sh3ll_in_Sh3ll/WT-Offline)）
+- License: [AGPL-3.0](LICENSE)（`tools/lib/blk`、`tools/lib/vromfs` 原样复制自 [WT-Offline](https://git.wto-project.net/Sh3ll_in_Sh3ll/WT-Offline) 的 `packages/blk/src` 与 `packages/vromfs/src`；上游以 AGPL-3.0-or-later 发布，复制件未修改）
 
 本文档中英对照，两段内容一一对应。/ This README is bilingual; both halves mirror each other.
 
