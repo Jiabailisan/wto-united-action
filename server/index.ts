@@ -50,6 +50,7 @@ export default {
       ctx.logger.info('united-action: line-up slots = ' + UN_SLOTS);
     }
     const known = new Set<string>();
+    const pendingApply = new Set<string>();
     const ownedByUser = new Map<string, Set<string>>();
     const lineups = new Map<string, string[]>();
     let catalogue: VehicleInfo[] = [];
@@ -90,22 +91,31 @@ export default {
       const hangar = new Set((findBlock(profile, 'hangar')?.blocks ?? []).map((block) => block.name));
       ownedByUser.set(userId, hangar);
 
-      // Never keep a vehicle this player does not own: dropping it into a crew the moment it is
-      // unlocked is an unsolicited change the client reacts badly to.
-      const lineup = lineupOf(userId);
-      const kept = lineup.filter((name) => hangar.has(name) && known.has(name));
-      const stored = ctx.storage.forPlayer(userId).read<{ vehicles: string[] }>()?.vehicles ?? [];
-      if (kept.length !== lineup.length || JSON.stringify(kept) !== JSON.stringify(stored)) {
-        if (kept.length !== lineup.length) {
-          ctx.logger.info('united-action: dropped ' + (lineup.length - kept.length) + ' unowned entr(ies) for ' + userId);
-        }
-        lineups.set(userId, kept);
-        ctx.storage.forPlayer(userId).write({ vehicles: kept });
+      // A slot may never hold a vehicle this player does not own: the client reacts badly when one
+      // appears the moment it is unlocked.
+      for (const crew of crews) {
+        const vehicle = crewVehicleOf(crew);
+        if (vehicle && (!hangar.has(vehicle) || !known.has(vehicle))) clearSlot(crew);
       }
 
-      for (let i = 0; i < crews.length; i += 1) {
-        if (kept[i] === undefined) clearSlot(crews[i]);
-        else putVehicle(crews[i], kept[i]);
+      const stored = lineupOf(userId);
+      if (pendingApply.has(userId)) {
+        // The panel just saved: push its line-up into the crews.
+        pendingApply.delete(userId);
+        for (let i = 0; i < crews.length; i += 1) {
+          if (stored[i] === undefined) clearSlot(crews[i]);
+          else putVehicle(crews[i], stored[i]);
+        }
+        return;
+      }
+
+      // Otherwise the game is the source of truth: applying a slotbar preset, moving a vehicle by
+      // hand or clearing a slot has to be adopted, not overwritten, or the client asserts that the
+      // crew units were not changed.
+      const adopted = crews.map((crew) => crewVehicleOf(crew) ?? '').filter((name) => name !== '');
+      if (JSON.stringify(adopted) !== JSON.stringify(stored)) {
+        lineups.set(userId, adopted);
+        ctx.storage.forPlayer(userId).write({ vehicles: adopted });
       }
     });
 
@@ -177,6 +187,7 @@ export default {
       const hangar = owned(player);
       const accepted = list.filter((name): name is string => typeof name === 'string' && known.has(name) && hangar.has(name)).slice(0, UN_SLOTS);
       lineups.set(player, accepted);
+      pendingApply.add(player);
       ctx.storage.forPlayer(player).write({ vehicles: accepted });
       return json(200, { ok: true, player, vehicles: accepted });
     });
@@ -285,6 +296,13 @@ function ensureCrewSlots(profile: Blk, slots: number): Blk[] {
     next += 1;
   }
   return united.slice(0, slots);
+}
+
+/** The vehicle currently sitting in a crew slot, if any. */
+function crewVehicleOf(crew: Blk): string | undefined {
+  const aircrafts = crew.blocks.find((block) => block.name === 'aircrafts');
+  const current = aircrafts?.params.find((param) => param.name === 'current');
+  return current?.value.type === 'string' && current.value.value !== '' ? current.value.value : undefined;
 }
 
 function clearSlot(crew: Blk): void {

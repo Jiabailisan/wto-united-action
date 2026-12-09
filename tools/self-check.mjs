@@ -245,6 +245,21 @@ try {
 if (originalConfigEarly !== null) writeFileSync(configPathEarly, originalConfigEarly);
 else rmSync(configPathEarly, { force: true });
 
+// applying a slotbar preset changes crews without telling the panel: that must be adopted
+const adoptProfile = { name: 'profile', params: [], blocks: [{ name: 'hangar', params: [], blocks: [{ name: 'us_m2a4', params: [], blocks: [] }, { name: 'us_f2a', params: [], blocks: [] }] }] };
+refreshHook(adoptProfile, 'user-adopt');
+const adoptCrews = adoptProfile.blocks.find((b) => b.name === 'crews').blocks;
+const setCrew = (crew, vehicle) => {
+  const aircrafts = crew.blocks.find((b) => b.name === 'aircrafts') ?? { name: 'aircrafts', params: [], blocks: [] };
+  if (!crew.blocks.some((b) => b.name === 'aircrafts')) crew.blocks.push(aircrafts);
+  aircrafts.params = [{ name: 'current', value: { type: 'string', value: vehicle } }];
+};
+setCrew(adoptCrews[0], 'us_f2a');
+refreshHook(adoptProfile, 'user-adopt');
+const slotVehicle = (crew) => (crew.blocks.find((b) => b.name === 'aircrafts')?.params ?? []).find((p) => p.name === 'current')?.value.value ?? '';
+report(slotVehicle(adoptCrews[0]) === 'us_f2a', 'in-game crew change survives a refresh');
+report(JSON.parse(lineupRoute({ method: 'GET', path: '/api/lineup', query: { player: 'user-adopt' } }).body).vehicles[0] === 'us_f2a', 'in-game crew change is adopted into the panel line-up');
+
 if (problems.length > 0) {
   console.log('\n' + problems.length + ' problem(s)');
   process.exit(1);
