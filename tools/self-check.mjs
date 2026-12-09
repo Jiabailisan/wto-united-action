@@ -204,39 +204,31 @@ if (existsSync(panelCheck)) {
   }
 }
 
-// configurable line-up size: united-action.config.json drives how many crews are created
+// configurable line-up size, driven from the panel through /api/config
+const configRoute = routes.get('/api/config');
 const configPath = join(modDir, 'united-action.config.json');
 const originalConfig = existsSync(configPath) ? readFileSync(configPath, 'utf8') : null;
 try {
-  writeFileSync(configPath, JSON.stringify({ slots: 20 }));
-  const sized = await import(pathToFileURL(join(modDir, 'server/index.ts')).href + '?slots=20');
-  let sizedDatasets, sizedRefresh;
-  sized.default.setup({
-    modDir,
-    logger: { info() {}, warn() {} },
-    storage: { forPlayer: () => ({ read: () => undefined, write() {} }) },
-    hooks: { onDatasetsLoaded(fn) { sizedDatasets = fn; }, profile: { onRefresh(fn) { sizedRefresh = fn; } } },
-    routes: { http: { register() {} } },
-  });
-  sizedDatasets({ vehicles: [{ name: 'us_m2a4', rank: 1, unitClass: 'exp_tank', country: 'country_usa' }] });
-  const wide = { name: 'profile', params: [], blocks: [{ name: 'hangar', params: [], blocks: [{ name: 'us_m2a4', params: [], blocks: [] }] }] };
-  sizedRefresh(wide, 'user-wide');
-  report((wide.blocks.find((b) => b.name === 'crews')?.blocks ?? []).length === 20, 'configurable line-up size');
+  const cfgGet = JSON.parse(configRoute({ method: 'GET', path: '/api/config', query: {} }).body);
+  report(cfgGet.slots === 10 && cfgGet.max === 20, 'config API reports the current size', JSON.stringify(cfgGet));
 
-  writeFileSync(configPath, JSON.stringify({ slots: 999 }));
-  const clamped = await import(pathToFileURL(join(modDir, 'server/index.ts')).href + '?slots=999');
-  let clampedDatasets, clampedRefresh;
-  clamped.default.setup({
-    modDir,
-    logger: { info() {}, warn() {} },
-    storage: { forPlayer: () => ({ read: () => undefined, write() {} }) },
-    hooks: { onDatasetsLoaded(fn) { clampedDatasets = fn; }, profile: { onRefresh(fn) { clampedRefresh = fn; } } },
-    routes: { http: { register() {} } },
-  });
-  clampedDatasets({ vehicles: [{ name: 'us_m2a4', rank: 1, unitClass: 'exp_tank', country: 'country_usa' }] });
-  const wide2 = { name: 'profile', params: [], blocks: [{ name: 'hangar', params: [], blocks: [] }] };
-  clampedRefresh(wide2, 'user-clamped');
-  report((wide2.blocks.find((b) => b.name === 'crews')?.blocks ?? []).length === 20, 'slot count is clamped to 20');
+  const grown = JSON.parse(configRoute({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots: 20 }) }).body);
+  report(grown.ok === true && grown.slots === 20, 'config API accepts 20 slots', JSON.stringify(grown));
+  const wide = { name: 'profile', params: [], blocks: [{ name: 'hangar', params: [], blocks: [] }] };
+  refreshHook(wide, 'user-wide');
+  report((wide.blocks.find((b) => b.name === 'crews')?.blocks ?? []).length === 20, 'twenty crew slots are created');
+  report(JSON.parse(readFileSync(configPath, 'utf8')).slots === 20, 'the size is persisted to united-action.config.json');
+
+  const shrunk = JSON.parse(configRoute({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots: 5 }) }).body);
+  report(shrunk.slots === 5, 'config API accepts 5 slots');
+  refreshHook(wide, 'user-wide');
+  report((wide.blocks.find((b) => b.name === 'crews')?.blocks ?? []).length === 5, 'surplus slots are removed from the active list');
+  report((wide.blocks.find((b) => b.name === 'wtoClosedCrews')?.blocks ?? []).length === 15, 'surplus slots are parked as closed crews');
+
+  const clamped = JSON.parse(configRoute({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots: 999 }) }).body);
+  report(clamped.slots === 20, 'out-of-range values are clamped to 20');
+  const bad = JSON.parse(configRoute({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots: 'x' }) }).body);
+  report(bad.ok === false && bad.error === 'BAD_REQUEST', 'non-numeric size is rejected');
 } finally {
   if (originalConfig !== null) writeFileSync(configPath, originalConfig);
 }

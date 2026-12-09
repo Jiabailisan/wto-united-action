@@ -5,7 +5,7 @@
  * exists. The line-up is built in the web panel, which fills the current player's country_un crew
  * slots with vehicles that player owns (apps/server checks "slot exists" and "vehicle owned").
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { branchOfClass } from '../shared/vehicle-classes.mjs';
 
@@ -85,6 +85,7 @@ export default {
 
     ctx.hooks.profile.onRefresh((profile, userId) => {
       activeUserId = userId;
+      trimCrewSlots(profile, UN_SLOTS);
       const crews = ensureCrewSlots(profile, UN_SLOTS);
       const hangar = new Set((findBlock(profile, 'hangar')?.blocks ?? []).map((block) => block.name));
       ownedByUser.set(userId, hangar);
@@ -145,6 +146,18 @@ export default {
       player: activeUserId,
       players: [...ownedByUser.keys()],
     }));
+    ctx.routes.http.register('/api/config', (request) => {
+      if (request.method === 'GET') return json(200, { slots: UN_SLOTS, min: 1, max: MAX_UN_SLOTS });
+      const raw = typeof request.body === 'string' ? request.body : Buffer.from(request.body ?? new Uint8Array()).toString('utf8');
+      let parsed: unknown;
+      try { parsed = JSON.parse(raw || '{}'); } catch { return json(400, { ok: false, error: 'BAD_JSON' }); }
+      const wanted = (parsed as { slots?: unknown })?.slots;
+      if (typeof wanted !== 'number' || !Number.isFinite(wanted)) return json(400, { ok: false, error: 'BAD_REQUEST' });
+      UN_SLOTS = Math.min(MAX_UN_SLOTS, Math.max(1, Math.trunc(wanted)));
+      writeFileSync(join(ctx.modDir, 'united-action.config.json'), JSON.stringify({ slots: UN_SLOTS }, null, 2) + '\n', 'utf8');
+      ctx.logger.info('united-action: line-up slots set to ' + UN_SLOTS);
+      return json(200, { ok: true, slots: UN_SLOTS });
+    });
     ctx.routes.http.register('/api/lineup', (request) => {
       if (!known.size) return json(409, { ok: false, error: 'NO_CATALOGUE' });
       // The panel names the account it was opened for: the player whose profile the server read
@@ -240,6 +253,20 @@ function nextCrewId(profile: Blk): number {
     }
   }
   return max + 1;
+}
+
+/** Line-up shrank: park the surplus slots in wtoClosedCrews so their history is not deleted. */
+function trimCrewSlots(profile: Blk, slots: number): void {
+  const crews = findBlock(profile, 'crews');
+  if (!crews) return;
+  const united = crews.blocks.filter((crew) => /^c\d+$/.test(crew.name) && crewCountry(crew) === COUNTRY);
+  const extra = united.slice(slots);
+  if (extra.length === 0) return;
+  const closed = ensureBlock(profile, 'wtoClosedCrews');
+  for (const crew of extra) {
+    crews.blocks = crews.blocks.filter((block) => block !== crew);
+    if (!closed.blocks.some((block) => block.name === crew.name)) closed.blocks.push(crew);
+  }
 }
 
 /** The branch's crew slots, created up to the configured line-up size. */

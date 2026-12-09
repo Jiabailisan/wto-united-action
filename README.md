@@ -53,9 +53,9 @@
 - **多账号**：队列与拥有状态按账号隔离；检测到多个已读档账号时须在标题栏选择，切换后自动载入该账号队列，加载完成前保存按钮禁用。
   **Accounts**: line-ups and ownership are per account; with several accounts the header asks you to pick one, switching loads that account's queue, and Save stays disabled until it has loaded.
 - **刷新与分页**：列表分批加载（300/次），可点下方「加载更多」或滚动到底继续；「刷新」按钮或切回标签页只更新拥有状态与目录，不覆盖未保存的编辑。
-- **队列长度**：默认 10 个乘员槽；在模组目录的 `united-action.config.json` 里改 `"slots"`（1–20，越界自动收敛）后重启游戏生效，面板与服务端同时按新数量工作。
+- **队列长度**：面板筛选栏右侧的「队列格数」输入框（1–20，默认 10）可直接改；保存后服务端写入 `united-action.config.json`，返回机库重进一次按新数量建/收乘员槽（收起的槽位归档到 `wtoClosedCrews`，不会丢训练记录）。也可直接编辑该文件后重启游戏。
   **Refresh & paging**: the grid loads 300 at a time - use the **Load more** button or scroll to the bottom; the refresh button or returning to the tab only updates ownership and the catalogue, never an unsaved draft.
-  **Line-up size**: 10 crew slots by default; change `"slots"` in `united-action.config.json` (1-20, clamped) inside the mod folder and restart the game - the panel and the server both follow it.
+  **Line-up size**: edit the **Slots** box in the panel filter bar (1-20, default 10); saving writes `united-action.config.json` and the crew slots are rebuilt on the next profile read (surplus slots are parked in `wtoClosedCrews` instead of losing their training history). Editing the file and restarting works too.
   **Refresh**: the button or returning to the tab only updates ownership and the catalogue; unsaved edits are kept.
 
 ## 文件结构 / Layout

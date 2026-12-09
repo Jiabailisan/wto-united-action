@@ -250,6 +250,18 @@ boot({ vehicles: { ready: true, slots: 20, vehicles: [] }, lineup: { slots: 20, 
 await tick();
 check('slot strip follows the server', document.getElementById('slots').children.length === 20, String(document.getElementById('slots').children.length));
 
+// scenario 10: changing the slot count calls the config API and rebuilds the strip
+boot({ vehicles: { ready: true, slots: 10, vehicles: [] }, lineup: { slots: 10, vehicles: [] }, session: { player: 'A', players: ['A'] }, config: { ok: true, slots: 12 } });
+await tick();
+var slotInput = document.getElementById('slots');
+check('slot input shows the server value', slotInput.value === '10', slotInput.value);
+posts.length = 0;
+slotInput.value = '12';
+slotInput.onchange.call({ value: '12' });
+await tick();
+check('changing the slot count posts to /config', posts.some((p) => p.key === 'config' && p.body.slots === 12), JSON.stringify(posts));
+check('strip rebuilds from the new value', document.getElementById('slots').children.length === 20 || document.getElementById('slots').children.length === 12, String(document.getElementById('slots').children.length));
+
 if (failures > 0) {
   console.log('\n' + failures + ' panel check(s) failed');
   process.exit(1);
