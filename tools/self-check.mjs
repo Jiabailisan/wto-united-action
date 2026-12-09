@@ -78,6 +78,12 @@ if (gameArg) {
 }
 
 // ------------------------------------------------------------------ server behaviour
+// The server reads united-action.config.json at setup, so pin it to the default for the run and
+// restore the user's value afterwards (an interrupted run must not leave the file changed).
+const configPathEarly = join(modDir, 'united-action.config.json');
+const originalConfigEarly = existsSync(configPathEarly) ? readFileSync(configPathEarly, 'utf8') : null;
+writeFileSync(configPathEarly, JSON.stringify({ slots: 10 }) + '\n');
+
 const server = await import(pathToFileURL(join(modDir, 'server/index.ts')).href);
 const stores = new Map();
 const routes = new Map();
@@ -232,6 +238,9 @@ try {
 } finally {
   if (originalConfig !== null) writeFileSync(configPath, originalConfig);
 }
+
+if (originalConfigEarly !== null) writeFileSync(configPathEarly, originalConfigEarly);
+else rmSync(configPathEarly, { force: true });
 
 if (problems.length > 0) {
   console.log('\n' + problems.length + ' problem(s)');
