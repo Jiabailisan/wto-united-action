@@ -329,6 +329,31 @@ const slotVehicle = (crew) => (crew.blocks.find((b) => b.name === 'aircrafts')?.
 report(slotVehicle(adoptCrews[0]) === 'us_f2a', 'in-game crew change survives a refresh');
 report(JSON.parse(lineupRoute({ method: 'GET', path: '/api/lineup', query: { player: 'user-adopt' } }).body).vehicles[0] === 'us_f2a', 'in-game crew change is adopted into the panel line-up');
 
+// audit follow-up: a restored crew must land at its id position, not at the end of the list
+{
+  const legacy = {
+    name: 'profile',
+    params: [],
+    blocks: [
+      { name: 'hangar', params: [], blocks: [{ name: 'us_m2a4', params: [], blocks: [] }] },
+      { name: 'crews', params: [], blocks: [
+        { name: 'c9', params: [{ name: 'country', value: { type: 'string', value: 'country_un' } }], blocks: [{ name: 'aircrafts', params: [{ name: 'current', value: { type: 'string', value: 'us_m2a4' } }], blocks: [] }] },
+      ] },
+      { name: 'wtoClosedCrews', params: [], blocks: [
+        { name: 'c1', params: [{ name: 'country', value: { type: 'string', value: 'country_un' } }], blocks: [{ name: 'aircrafts', params: [{ name: 'trained', value: { type: 'string', value: 'us_m2a4' } }], blocks: [] }] },
+      ] },
+    ],
+  };
+  refreshHook(legacy, 'user-legacy');
+  const list = legacy.blocks.find((b) => b.name === 'crews').blocks
+    .filter((c) => /^c\d+$/.test(c.name) && c.params.some((p) => p.name === 'country' && p.value.value === 'country_un'))
+    .map((c) => c.name);
+  const ids = list.map((n) => Number(n.slice(1)));
+  const sorted = ids.every((v, i) => i === 0 || ids[i - 1] < v);
+  report(sorted && list[0] === 'c1', 'restored crew lands in id order', list.join(','));
+  report(JSON.parse(lineupRoute({ method: 'GET', path: '/api/lineup', query: { player: 'user-legacy' } }).body).vehicles[1] === 'us_m2a4', 'panel index matches the client slot order');
+}
+
 if (problems.length > 0) {
   console.log('\n' + problems.length + ' problem(s)');
   process.exit(1);

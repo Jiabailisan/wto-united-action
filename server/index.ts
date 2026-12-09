@@ -277,7 +277,7 @@ function nextCrewId(profile: Blk): number {
 function trimCrewSlots(profile: Blk, slots: number): void {
   const crews = findBlock(profile, 'crews');
   if (!crews) return;
-  const united = crews.blocks.filter((crew) => /^c\d+$/.test(crew.name) && crewCountry(crew) === COUNTRY);
+  const united = unitedCrews(profile);
   const extra = united.slice(slots);
   if (extra.length === 0) return;
   const closed = ensureBlock(profile, 'wtoClosedCrews');
@@ -291,7 +291,7 @@ function trimCrewSlots(profile: Blk, slots: number): void {
 function ensureCrewSlots(profile: Blk, slots: number): Blk[] {
   const crews = ensureBlock(profile, 'crews');
   let next = nextCrewId(profile);
-  let united = crews.blocks.filter((crew) => /^c\d+$/.test(crew.name) && crewCountry(crew) === COUNTRY);
+  let united = unitedCrews(profile);
 
   // Growing again after a shrink: reopen the slots that were parked in wtoClosedCrews, so the crew
   // id, its skills and its training history survive instead of becoming a fresh empty crew.
@@ -304,7 +304,7 @@ function ensureCrewSlots(profile: Blk, slots: number): Blk[] {
       const crew = archived.shift()!;
       closed.blocks = closed.blocks.filter((block) => block !== crew);
       crews.blocks.push(crew);
-      united = [...united, crew];
+      united = [...united, crew].sort(byCrewId);
     }
   }
 
@@ -318,8 +318,29 @@ function ensureCrewSlots(profile: Blk, slots: number): Blk[] {
     united = [...united, crew];
     next += 1;
   }
-  return united.slice(0, slots);
+  // Keep the profile itself in id order too: restore-from-archive must not leave a small id after
+  // a larger one, or slot N would differ between the panel and the client.
+  const ordered = united.sort(byCrewId);
+  const positions: number[] = [];
+  crews.blocks.forEach((block, index) => { if (ordered.includes(block)) positions.push(index); });
+  positions.forEach((position, index) => { crews.blocks[position] = ordered[index]; });
+  return ordered.slice(0, slots);
 }
+
+/**
+ * The branch's crews ordered the way the client shows them: by numeric crew id. Restoring an
+ * archived crew must not be "appended to the end", or slot N in the panel would point at a
+ * different crew than slot N in the game.
+ */
+function unitedCrews(profile: Blk): Blk[] {
+  const crews = findBlock(profile, 'crews');
+  if (!crews) return [];
+  return crews.blocks
+    .filter((crew) => /^c\d+$/.test(crew.name) && crewCountry(crew) === COUNTRY)
+    .sort(byCrewId);
+}
+
+const byCrewId = (a: Blk, b: Blk): number => Number(a.name.slice(1)) - Number(b.name.slice(1));
 
 /** Accept only real vehicle names; anything else keeps the slot empty (null). */
 function normalizeLineup(stored: readonly unknown[]): (string | null)[] {
