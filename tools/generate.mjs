@@ -466,8 +466,10 @@ function shopPatch(list) {
     byBranch.get(vehicle.branch).push(vehicle);
   }
   for (const branch of BRANCH_ORDER) {
-    const entries = byBranch.get(branch);
-    if (!entries) continue;
+    const entries = byBranch.get(branch) ?? [];
+    const pilots = PILOT_UNITS.filter((unit) => unit.branch === branch);
+    if (!entries.length && !pilots.length) continue;
+    // One block per branch: a second 'army { }' / 'ships { }' would make the client list the tab twice.
     lines.push('  ' + branch + ' {');
     const byClass = new Map();
     for (const vehicle of entries) {
@@ -484,12 +486,8 @@ function shopPatch(list) {
       }
       lines.push('    }');
     }
-    lines.push('  }');
-  }
-  for (const branch of BRANCH_ORDER) {
-    const pilots = PILOT_UNITS.filter((unit) => unit.branch === branch);
-    if (!pilots.length) continue;
-    lines.push('  ' + branch + ' {');
+    // A pilot sits in its own range block: the tree derives an era from the block, and mixing
+    // it into a stock range of another rank hides it.
     for (const unit of pilots) {
       lines.push('    range {');
       lines.push('      ' + unit.id + ' {');
