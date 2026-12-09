@@ -42,6 +42,12 @@ report(read('client/packs/char.vromfs.bin/config/rank.blk.patch.blk').includes('
   const pilots = ['ussr_ai_sam_launcher_5p85se', 'cn_m48a1_patton_iii', 'cn_destroyer_type052d', 'ussr_aircraftcarrier_baku'];
   report(pilots.every((id) => wpcostPatch.includes('->' + id)), 'pilot AI-only units have economy entries', pilots.filter((id) => !wpcostPatch.includes('->' + id)).join(','));
   report(pilots.every((id) => read('client/packs/char.vromfs.bin/config/shop.blk.patch.blk').includes(id + ' {')), 'pilot AI-only units are listed in the branch');
+  const tagsPatch = read('client/packs/char.vromfs.bin/config/unittags.blk.patch.blk');
+  const taggedPilots = pilots.filter((id) => id !== 'ussr_ai_sam_launcher_5p85se'); // it has its own tag entry already
+  report(taggedPilots.every((id) => tagsPatch.includes('->' + id)), 'pilot AI-only units have unit tags');
+  const namesCsv = read('client/packs/lang.vromfs.bin/lang/units.csv.patch.csv');
+  report(pilots.every((id) => namesCsv.includes(id + '_shop')), 'pilot names registered');
+  report(existsSync(join(modDir, 'client/packs/aces.vromfs.bin/gamedata/units/tankmodels/ussr_ai_sam_launcher_5p85se.blk.patch.blk')), 'pilot speed patch');
 report(read('client/packs/aces.vromfs.bin/config/gui.blk.patch.blk').includes('country_un'), 'flag preset patch');
 report(read('client/packs/lang.vromfs.bin/lang/_common_languages.csv.patch.csv').includes('联合行动'), 'country name patch');
 report(read('client/packs/lang.vromfs.bin/lang/menu.csv.patch.csv').includes('unitedActionPanel'), 'menu label patch');

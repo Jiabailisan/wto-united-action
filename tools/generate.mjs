@@ -29,10 +29,15 @@ const CHAR = 'char.vromfs.bin';
  * and the prerequisite are overridden. They are listed in the United Action branch only.
  */
 const PILOT_UNITS = [
-  { id: 'ussr_ai_sam_launcher_5p85se', clone: 'us_m163_vulcan', branch: 'army', unitClass: 'exp_SPAA', rank: 3 },
-  { id: 'cn_m48a1_patton_iii', clone: 'us_m48a1_patton_III', branch: 'army', unitClass: 'exp_tank', rank: 3 },
-  { id: 'cn_destroyer_type052d', clone: 'us_destroyer_fletcher', branch: 'ships', unitClass: 'exp_destroyer', rank: 5 },
-  { id: 'ussr_aircraftcarrier_baku', clone: 'us_destroyer_fletcher', branch: 'ships', unitClass: 'exp_destroyer', rank: 5 },
+  // this hull already carries its own unittags entry, so it is not cloned again
+  { id: 'ussr_ai_sam_launcher_5p85se', clone: 'us_m163_vulcan', tags: null, branch: 'army', unitClass: 'exp_SPAA', rank: 3,
+    names: { en: 'S-300 launcher (5P85SE)', zh: 'S-300 发射车（5P85SE）' }, speed: { fwd: 55, rev: 8 } },
+  { id: 'cn_m48a1_patton_iii', clone: 'us_m48a1_patton_III', tags: 'us_m48a1_patton_III', branch: 'army', unitClass: 'exp_tank', rank: 3,
+    names: { en: 'M48A1', zh: 'M48A1' } },
+  { id: 'cn_destroyer_type052d', clone: 'us_destroyer_fletcher', tags: 'us_destroyer_fletcher', branch: 'ships', unitClass: 'exp_destroyer', rank: 5,
+    names: { en: 'Type 052D', zh: '052D 型驱逐舰' } },
+  { id: 'ussr_aircraftcarrier_baku', clone: 'us_destroyer_fletcher', tags: 'us_destroyer_fletcher', branch: 'ships', unitClass: 'exp_destroyer', rank: 5,
+    names: { en: 'Baku', zh: '巴库号' } },
 ];
 const ACES = 'aces.vromfs.bin';
 const LANG = 'lang.vromfs.bin';
@@ -142,6 +147,17 @@ if (args.dryRun) { console.log(JSON.stringify(stats, null, 2)); process.exit(0);
 writeText(join(out, 'client/packs', CHAR, 'config/shop.blk.patch.blk'), shopPatch(treeVehicles));
 writeText(join(out, 'client/packs', CHAR, 'config/rank.blk.patch.blk'), rankPatch());
 writeText(join(out, 'client/packs', CHAR, 'config/wpcost.blk.patch.blk'), wpcostPatch());
+writeText(join(out, 'client/packs', CHAR, 'config/unittags.blk.patch.blk'), unitTagsPatch());
+writeText(join(out, 'client/packs', LANG, 'lang/units.csv.patch.csv'), pilotNamesCsv());
+for (const unit of PILOT_UNITS) {
+  if (!unit.speed) continue;
+  const folder = unit.branch === 'ships' ? 'ships' : 'tankmodels';
+  const target = join(out, 'client/packs', ACES, 'gamedata/units', folder, unit.id + '.blk.patch.blk');
+  writeText(target,
+    '// AI-only hulls often ship with no usable speed; give the pilot one so it can be driven.\n'
+    + '"@override:maxFwdSpeed":r = ' + unit.speed.fwd + '\n'
+    + '"@override:maxRevSpeed":r = ' + unit.speed.rev + '\n');
+}
 writeText(join(out, 'client/packs', ACES, 'config/gui.blk.patch.blk'), guiFlagPatch());
 writeText(join(out, 'client/packs', LANG, 'lang/_common_languages.csv.patch.csv'), countryCsvPatch());
 writeText(join(out, 'client/packs', LANG, 'lang/menu.csv.patch.csv'), menuCsvPatch());
@@ -370,6 +386,27 @@ function wpcostPatch() {
     lines.push('}');
   }
   return lines.join('\n') + '\n';
+}
+
+function unitTagsPatch() {
+  const lines = ['// Unit tags and test-drive config for the pilots: clone a playable unit of the same class.'];
+  for (const unit of PILOT_UNITS) {
+    if (!unit.tags) continue;
+    lines.push('"@clone:' + unit.tags + '->' + unit.id + '" {}');
+  }
+  return lines.join('\n') + '\n';
+}
+
+function pilotNamesCsv() {
+  const rows = ['"<ID|readonly|noverify>";"<English>";"<Chinese>";"<HChinese>"'];
+  for (const unit of PILOT_UNITS) {
+    const { en, zh } = unit.names;
+    rows.push('"' + unit.id + '_shop";"' + en + '";"' + zh + '";"' + zh + '"');
+    rows.push('"' + unit.id + '_0";"' + en + '";"' + zh + '";"' + zh + '"');
+    rows.push('"' + unit.id + '_1";"' + en + '";"' + zh + '";"' + zh + '"');
+    rows.push('"' + unit.id + '_2";"' + en + '";"' + zh + '";"' + zh + '"');
+  }
+  return rows.join('\n') + '\n';
 }
 
 function rankPatch() {
