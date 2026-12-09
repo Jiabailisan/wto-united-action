@@ -15,7 +15,7 @@ h1 img{height:22px}
 .slot img{height:30px;max-width:78px;object-fit:contain}
 .slot span{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #bar{display:flex;gap:10px;align-items:center;padding:10px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-input[type=number]{width:64px;padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:#12181f;color:var(--txt)}
+#slotsInput{width:72px;padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:#12181f;color:var(--txt)}
 input[type=search]{width:240px;padding:7px 10px;border-radius:7px;border:1px solid var(--line);background:#12181f;color:var(--txt)}
 select{padding:7px 8px;border-radius:7px;border:1px solid var(--line);background:#12181f;color:var(--txt);max-width:200px}
 button{padding:7px 14px;border-radius:7px;border:1px solid var(--line);background:#1d2733;color:var(--txt);cursor:pointer}
@@ -56,7 +56,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <button data-b="ships"></button>
   <button data-b="boats"></button>
   <button id="clear"></button>
-  <input type="number" id="slots" min="1" max="20" step="1" title="slots">
+  <span id="slotsLabel" style="color:var(--dim);font-size:12px"></span>
+  <input type="number" id="slotsInput" min="1" max="100" step="1" title="slots">
   <span id="count" style="color:var(--dim);font-size:12px"></span>
 </div>
 <div id="grid"></div>
@@ -133,7 +134,7 @@ var slotEls = [];
 /** Rebuild the slot strip for n slots; the count comes from the server config. */
 function buildSlots(n) {
   SLOTS = n;
-  if ($('slots')) $('slots').value = String(n);
+  if ($('slotsInput')) $('slotsInput').value = String(n);
   // Many slots would otherwise stack and push the whole header down: keep one scrollable row and
   // shrink the cards a little once the strip gets long.
   if ($('slots')) $('slots').setAttribute('data-dense', n > 16 ? 'yes' : 'no');
@@ -179,7 +180,8 @@ function applyStaticText() {
   $('reload').textContent = t('reload');
   $('clear').textContent = t('clear');
   $('q').placeholder = t('search');
-  if ($('slots')) $('slots').title = t('slots');
+  if ($('slotsInput')) $('slotsInput').title = t('slots');
+  if ($('slotsLabel')) $('slotsLabel').textContent = t('slots') + '：';
   $('lang').textContent = lang === 'zh' ? 'EN' : '中文';
   $('account').textContent = player ? t('account')(player) : '';
   $('save').disabled = !player || !lineupLoaded;
@@ -336,8 +338,9 @@ Array.prototype.forEach.call(document.querySelectorAll('#bar button[data-b]'), f
   };
 });
 $('clear').onclick = function () { chosen = []; revision += 1; chosenSeq += 1; dirty = true; render(); };
-$('slots').onchange = function () {
-  var wanted = Math.max(1, Math.min(20, Math.trunc(Number(this.value) || SLOTS)));
+$('slotsInput').onchange = function () {
+  var ceiling = Number(this.max) || 100;
+  var wanted = Math.max(1, Math.min(ceiling, Math.trunc(Number(this.value) || SLOTS)));
   fetch(API + 'config', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -419,7 +422,8 @@ function loadData() {
     api(withPlayer('vehicles')),
     api(API + 'countries'),
     api(API + 'names'),
-    player ? api(withPlayer('lineup')) : Promise.resolve(null)
+    player ? api(withPlayer('lineup')) : Promise.resolve(null),
+    api(API + 'config')
   ]).then(function (res) {
     // A late answer for another account (or an older request) must not touch the current view.
     if (seq !== requestSeq || playerAtRequest !== player) return;
@@ -427,6 +431,10 @@ function loadData() {
     countries = res[1] || {};
     names = res[2] || {};
     applyServerSlots(res[0] && res[0].slots);
+    if (res[4] && $('slotsInput')) {
+      if (Number(res[4].min)) $('slotsInput').min = String(res[4].min);
+      if (Number(res[4].max)) $('slotsInput').max = String(res[4].max);
+    }
     // Adopt the server line-up only if the user did not edit while the request was in flight.
     var loaded = !!(res[3] && Array.isArray(res[3].vehicles));
     if (loaded) lineupLoaded = true;

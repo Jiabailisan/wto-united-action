@@ -11,7 +11,7 @@ import { branchOfClass } from '../shared/vehicle-classes.mjs';
 
 /** Default line-up size; united-action.config.json can raise it (1..MAX_UN_SLOTS). */
 const DEFAULT_UN_SLOTS = 10;
-const MAX_UN_SLOTS = 20;
+const MAX_UN_SLOTS = 100;
 const COUNTRY = 'country_un';
 
 interface BlkValue { readonly type?: string; readonly value?: unknown }

@@ -216,7 +216,7 @@ const configPath = join(modDir, 'united-action.config.json');
 const originalConfig = existsSync(configPath) ? readFileSync(configPath, 'utf8') : null;
 try {
   const cfgGet = JSON.parse(configRoute({ method: 'GET', path: '/api/config', query: {} }).body);
-  report(cfgGet.slots === 10 && cfgGet.max === 20, 'config API reports the current size', JSON.stringify(cfgGet));
+  report(cfgGet.slots === 10 && cfgGet.max === 100, 'config API reports the current size', JSON.stringify(cfgGet));
 
   const grown = JSON.parse(configRoute({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots: 20 }) }).body);
   report(grown.ok === true && grown.slots === 20, 'config API accepts 20 slots', JSON.stringify(grown));
@@ -232,7 +232,7 @@ try {
   report((wide.blocks.find((b) => b.name === 'wtoClosedCrews')?.blocks ?? []).length === 15, 'surplus slots are parked as closed crews');
 
   const clamped = JSON.parse(configRoute({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots: 999 }) }).body);
-  report(clamped.slots === 20, 'out-of-range values are clamped to 20');
+  report(clamped.slots === 100, 'out-of-range values are clamped to the 100 hard cap');
   const bad = JSON.parse(configRoute({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots: 'x' }) }).body);
   report(bad.ok === false && bad.error === 'BAD_REQUEST', 'non-numeric size is rejected');
 } finally {

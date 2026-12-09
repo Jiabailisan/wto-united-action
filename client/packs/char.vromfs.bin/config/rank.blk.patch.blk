@@ -8,7 +8,7 @@
 }
 // Crew slot prices beyond the stock table (slot0..slot10), so a line-up larger than 11 slots
 // still has a price entry the client can look up. united-action.config.json controls how many
-// slots the branch actually uses.
+// slots the branch actually uses (1..100, hard cap 100).
 "@override:crew_slots" {
   "@clone:slot10->slot11" {}
   "@clone:slot11->slot12" {}
@@ -20,4 +20,84 @@
   "@clone:slot17->slot18" {}
   "@clone:slot18->slot19" {}
   "@clone:slot19->slot20" {}
+  "@clone:slot20->slot21" {}
+  "@clone:slot21->slot22" {}
+  "@clone:slot22->slot23" {}
+  "@clone:slot23->slot24" {}
+  "@clone:slot24->slot25" {}
+  "@clone:slot25->slot26" {}
+  "@clone:slot26->slot27" {}
+  "@clone:slot27->slot28" {}
+  "@clone:slot28->slot29" {}
+  "@clone:slot29->slot30" {}
+  "@clone:slot30->slot31" {}
+  "@clone:slot31->slot32" {}
+  "@clone:slot32->slot33" {}
+  "@clone:slot33->slot34" {}
+  "@clone:slot34->slot35" {}
+  "@clone:slot35->slot36" {}
+  "@clone:slot36->slot37" {}
+  "@clone:slot37->slot38" {}
+  "@clone:slot38->slot39" {}
+  "@clone:slot39->slot40" {}
+  "@clone:slot40->slot41" {}
+  "@clone:slot41->slot42" {}
+  "@clone:slot42->slot43" {}
+  "@clone:slot43->slot44" {}
+  "@clone:slot44->slot45" {}
+  "@clone:slot45->slot46" {}
+  "@clone:slot46->slot47" {}
+  "@clone:slot47->slot48" {}
+  "@clone:slot48->slot49" {}
+  "@clone:slot49->slot50" {}
+  "@clone:slot50->slot51" {}
+  "@clone:slot51->slot52" {}
+  "@clone:slot52->slot53" {}
+  "@clone:slot53->slot54" {}
+  "@clone:slot54->slot55" {}
+  "@clone:slot55->slot56" {}
+  "@clone:slot56->slot57" {}
+  "@clone:slot57->slot58" {}
+  "@clone:slot58->slot59" {}
+  "@clone:slot59->slot60" {}
+  "@clone:slot60->slot61" {}
+  "@clone:slot61->slot62" {}
+  "@clone:slot62->slot63" {}
+  "@clone:slot63->slot64" {}
+  "@clone:slot64->slot65" {}
+  "@clone:slot65->slot66" {}
+  "@clone:slot66->slot67" {}
+  "@clone:slot67->slot68" {}
+  "@clone:slot68->slot69" {}
+  "@clone:slot69->slot70" {}
+  "@clone:slot70->slot71" {}
+  "@clone:slot71->slot72" {}
+  "@clone:slot72->slot73" {}
+  "@clone:slot73->slot74" {}
+  "@clone:slot74->slot75" {}
+  "@clone:slot75->slot76" {}
+  "@clone:slot76->slot77" {}
+  "@clone:slot77->slot78" {}
+  "@clone:slot78->slot79" {}
+  "@clone:slot79->slot80" {}
+  "@clone:slot80->slot81" {}
+  "@clone:slot81->slot82" {}
+  "@clone:slot82->slot83" {}
+  "@clone:slot83->slot84" {}
+  "@clone:slot84->slot85" {}
+  "@clone:slot85->slot86" {}
+  "@clone:slot86->slot87" {}
+  "@clone:slot87->slot88" {}
+  "@clone:slot88->slot89" {}
+  "@clone:slot89->slot90" {}
+  "@clone:slot90->slot91" {}
+  "@clone:slot91->slot92" {}
+  "@clone:slot92->slot93" {}
+  "@clone:slot93->slot94" {}
+  "@clone:slot94->slot95" {}
+  "@clone:slot95->slot96" {}
+  "@clone:slot96->slot97" {}
+  "@clone:slot97->slot98" {}
+  "@clone:slot98->slot99" {}
+  "@clone:slot99->slot100" {}
 }

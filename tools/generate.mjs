@@ -292,10 +292,10 @@ function rankPatch() {
     '}',
     '// Crew slot prices beyond the stock table (slot0..slot10), so a line-up larger than 11 slots',
     '// still has a price entry the client can look up. united-action.config.json controls how many',
-    '// slots the branch actually uses.',
+    '// slots the branch actually uses (1..100, hard cap 100).',
     '"@override:crew_slots" {',
   ];
-  for (let i = 11; i <= 20; i += 1) {
+  for (let i = 11; i <= 100; i += 1) {
     lines.push('  "@clone:slot' + (i - 1) + '->slot' + i + '" {}');
   }
   lines.push('}');

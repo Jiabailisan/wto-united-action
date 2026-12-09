@@ -253,7 +253,7 @@ check('slot strip follows the server', document.getElementById('slots').children
 // scenario 10: changing the slot count calls the config API and rebuilds the strip
 boot({ vehicles: { ready: true, slots: 10, vehicles: [] }, lineup: { slots: 10, vehicles: [] }, session: { player: 'A', players: ['A'] }, config: { ok: true, slots: 12 } });
 await tick();
-var slotInput = document.getElementById('slots');
+var slotInput = document.getElementById('slotsInput');
 check('slot input shows the server value', slotInput.value === '10', slotInput.value);
 posts.length = 0;
 slotInput.value = '12';
