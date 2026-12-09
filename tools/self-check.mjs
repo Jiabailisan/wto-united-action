@@ -364,8 +364,9 @@ report(JSON.parse(lineupRoute({ method: 'GET', path: '/api/lineup', query: { pla
 if (problems.length > 0) {
   console.log('\n' + problems.length + ' problem(s)');
   process.exitCode = 1;
+} else {
+  console.log('\nself-check passed');
 }
-console.log('\nself-check passed');
 
 function sharedNames(archive) {
   const dictionary = [...archive.files.entries()].find(([path]) => path.endsWith('.dict'))?.[1];
