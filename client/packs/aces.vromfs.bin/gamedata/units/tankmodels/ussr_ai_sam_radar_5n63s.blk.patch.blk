@@ -1,0 +1,3 @@
+// AI-only hulls often ship with no usable speed; give the pilot one so it can be driven.
+"@override:maxFwdSpeed":r = 55
+"@override:maxRevSpeed":r = 8

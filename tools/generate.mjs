@@ -29,14 +29,24 @@ const CHAR = 'char.vromfs.bin';
  * and the prerequisite are overridden. They are listed in the United Action branch only.
  */
 const PILOT_UNITS = [
-  // this hull already carries its own unittags entry, so it is not cloned again
-  { id: 'ussr_ai_sam_launcher_5p85se', clone: 'us_m163_vulcan', tags: null, branch: 'army', unitClass: 'exp_SPAA', rank: 3,
-    names: { en: 'S-300 launcher (5P85SE)', zh: 'S-300 发射车（5P85SE）' } }, // launcher stays immobile by design
-  { id: 'cn_m48a1_patton_iii', clone: 'us_m48a1_patton_III', tags: 'us_m48a1_patton_III', branch: 'army', unitClass: 'exp_tank', rank: 3,
+  // Reference units are taken from the vehicle's own nation so the card keeps its flag, its
+  // economy fields and its crew/modification layout.
+  { id: 'ussr_ai_sam_launcher_5p85se', clone: 'ussr_tor_m1', tags: null, country: 'country_ussr',
+    branch: 'army', unitClass: 'exp_SPAA', rank: 7,
+    names: { en: 'S-300 launcher (5P85SE)', zh: 'S-300 发射车（5P85SE）' },
+    speed: { fwd: 55, rev: 8 } },
+  { id: 'ussr_ai_sam_radar_5n63s', clone: 'ussr_tor_m1', tags: 'ussr_tor_m1', country: 'country_ussr',
+    branch: 'army', unitClass: 'exp_SPAA', rank: 7,
+    names: { en: 'S-300 radar (5N63S)', zh: 'S-300 雷达车（5N63S）' },
+    speed: { fwd: 55, rev: 8 } },
+  { id: 'cn_m48a1_patton_iii', clone: 'cn_type_59', tags: 'cn_type_59', country: 'country_china',
+    branch: 'army', unitClass: 'exp_tank', rank: 4,
     names: { en: 'M48A1', zh: 'M48A1' } },
-  { id: 'cn_destroyer_type052d', clone: 'us_destroyer_fletcher', tags: 'us_destroyer_fletcher', branch: 'ships', unitClass: 'exp_destroyer', rank: 5,
+  { id: 'cn_destroyer_type052d', clone: 'ussr_destroyer_pr56_bravy', tags: 'ussr_destroyer_pr56_bravy', country: 'country_china',
+    branch: 'ships', unitClass: 'exp_destroyer', rank: 6,
     names: { en: 'Type 052D', zh: '052D 型驱逐舰' } },
-  { id: 'ussr_aircraftcarrier_baku', clone: 'us_destroyer_fletcher', tags: 'us_destroyer_fletcher', branch: 'ships', unitClass: 'exp_destroyer', rank: 5,
+  { id: 'ussr_aircraftcarrier_baku', clone: 'ussr_destroyer_pr56_bravy', tags: 'ussr_destroyer_pr56_bravy', country: 'country_ussr',
+    branch: 'ships', unitClass: 'exp_destroyer', rank: 6,
     names: { en: 'Baku', zh: '巴库号' } },
 ];
 const ACES = 'aces.vromfs.bin';
@@ -378,7 +388,7 @@ function wpcostPatch() {
   ];
   for (const unit of PILOT_UNITS) {
     lines.push('"@clone:' + unit.clone + '->' + unit.id + '" {');
-    lines.push('  country:t = "country_un"');
+    lines.push('  country:t = "' + unit.country + '"');
     lines.push('  unitClass:t = "' + unit.unitClass + '"');
     lines.push('  rank:i = ' + unit.rank);
     lines.push('  economicRank:i = ' + unit.rank);
