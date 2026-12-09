@@ -216,6 +216,38 @@ writeText(join(out, 'client/gui-patches/un-crew-assign/replace.nut'),
   + '    return getUnitCountry(this) == country && this.canUseByPlayer()\n'
   + '  }\n');
 
+// A country the client never shipped can end up with an empty preset list, and the stock save
+// then fires script_net_assert_once("attempt_save_not_valid_presets") - the "发生错误" dialog.
+// Keep the branch quiet: save whatever exists, and never raise the assert for it.
+writeText(join(out, 'client/gui-patches/un-preset-guard/patch.jsonc'), JSON.stringify({
+  id: 'united-action/preset-guard',
+  title: 'Do not abort the preset save for the United Action branch',
+  features: [],
+  variants: [{
+    written_for: '2.61.0.66',
+    file: 'scripts/slotbar/slotbarpresets.nut',
+    edits: [{ find: 'find-empty.nut', replace: 'replace-empty.nut' }, { find: 'find-assert.nut', replace: 'replace-assert.nut' }],
+  }],
+}, null, 2) + '\n');
+writeText(join(out, 'client/gui-patches/un-preset-guard/find-empty.nut'),
+  '    if (presetsList.len() == 0)\n'
+  + '      return false\n');
+writeText(join(out, 'client/gui-patches/un-preset-guard/replace-empty.nut'),
+  '    if (presetsList.len() == 0 && countryId != "country_un")\n'
+  + '      return false\n');
+writeText(join(out, 'client/gui-patches/un-preset-guard/find-assert.nut'),
+  '  if (blk == null) {\n'
+  + '    script_net_assert_once("attempt_save_not_valid_presets", "Attempt save not valid presets")\n'
+  + '    return false\n'
+  + '  }\n');
+writeText(join(out, 'client/gui-patches/un-preset-guard/replace-assert.nut'),
+  '  if (blk == null) {\n'
+  + '    if (countryId == "country_un")\n'
+  + '      return false\n'
+  + '    script_net_assert_once("attempt_save_not_valid_presets", "Attempt save not valid presets")\n'
+  + '    return false\n'
+  + '  }\n');
+
 writeText(join(out, 'client/gui-patches/panel-menu-sections/patch.jsonc'), JSON.stringify({
   id: 'united-action/panel-menu-sections',
   title: 'List the panel button in the help menu',

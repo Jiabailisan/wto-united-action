@@ -1,0 +1,21 @@
+{
+  "id": "united-action/preset-guard",
+  "title": "Do not abort the preset save for the United Action branch",
+  "features": [],
+  "variants": [
+    {
+      "written_for": "2.61.0.66",
+      "file": "scripts/slotbar/slotbarpresets.nut",
+      "edits": [
+        {
+          "find": "find-empty.nut",
+          "replace": "replace-empty.nut"
+        },
+        {
+          "find": "find-assert.nut",
+          "replace": "replace-assert.nut"
+        }
+      ]
+    }
+  ]
+}
