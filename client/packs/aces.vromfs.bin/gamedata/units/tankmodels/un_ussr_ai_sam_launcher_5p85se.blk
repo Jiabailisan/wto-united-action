@@ -889,11 +889,11 @@ modifications{
 }
 VehiclePhys{
   Mass{
-    Empty:r=18000.0
-    Fuel:r=680.0
-    TakeOff:r=18680.0
+    Empty:r=27000.0
+    Fuel:r=500.0
+    TakeOff:r=27500.0
     momentOfInertia:p3=2.0, 2.0, 4.0
-    CenterOfGravity:p3=0.10000000149011612, 0.4000000059604645, 0.0
+    CenterOfGravity:p3=0.0, 1.399999976158142, 0.0
     CenterOfGravityClampY:p2=0.0, 0.5
     AdvancedMass:b=no
     trackMass:r=40.0
@@ -901,71 +901,83 @@ VehiclePhys{
   }
   tracks{
     animationMultiplier:r=0.5
-    height:r=0.0
+    height:r=-0.029999999329447746
     width:r=0.4000000059604645
     trackPhysMat:t="wheel"
   }
   collisionProps{
-    cls_turret:t="convex_hull"
     cls_body:t="convex_hull"
+    cls_gun:t="convex_hull"
   }
   engine{
-    horsePowers:r=300.0
-    maxRPM:r=2200.0
+    horsePowers:r=440.0
+    maxRPM:r=2100.0
     minRPM:r=600.0
+    rpmTau:r=1.899999976158142
+    manufacturer:t="man"
+    model:t="d2066"
   }
   mechanics{
-    maxBrakeForce:r=100000.0
-    driveGearRadius:r=0.5799999833106995
-    mainGearRatio:r=9.350000381469727
-    sideGearRatio:r=1.0
+    maxBrakeForce:r=180000.0
+    driveGearRadius:r=0.6000000238418579
+    mainGearRatio:r=5.78000020980835
+    sideGearRatio:r=1.8300000429153442
     tracked:b=no
     gearRatios{
-      ratio:r=-5.25
-      ratio:r=-7.559999942779541
+      ratio:r=-3.359999895095825
+      ratio:r=-6.71999979019165
+      ratio:r=-9.050000190734863
+      ratio:r=-18.100000381469727
       ratio:r=0.0
-      ratio:r=7.559999942779541
-      ratio:r=5.25
-      ratio:r=4.0920000076293945
-      ratio:r=2.8420000076293945
-      ratio:r=2.753000020980835
-      ratio:r=1.9119999408721924
-      ratio:r=1.8489999771118164
-      ratio:r=1.284000039100647
-      ratio:r=1.2359999418258667
-      ratio:r=0.8579999804496765
+      ratio:r=11.199999809265137
+      ratio:r=5.599999904632568
+      ratio:r=4.480000019073486
+      ratio:r=3.359999895095825
+      ratio:r=2.700000047683716
+      ratio:r=2.0399999618530273
+      ratio:r=1.7549999952316284
+      ratio:r=1.4700000286102295
+      ratio:r=1.2350000143051147
+      ratio:r=1.0
+      ratio:r=0.8349999785423279
+      ratio:r=0.6700000166893005
+      ratio:r=0.6150000095367432
+      ratio:r=0.5600000023841858
     }
   }
   suspension{
-    suspensionOffsets:p3=-0.1599999964237213, -0.11999999731779099, 0.10000000149011612
-    defaultGearRadius:r=0.5799999833106995
-    defaultDampeningForce:p2=100000.0, 100000.0
+    wheelStaticRadius:r=0.30000001192092896
+    suspensionOffsets:p3=-0.15000000596046448, -0.11999999731779099, 0.10000000149011612
+    defaultGearRadius:r=0.6000000238418579
+    defaultDampeningForce:p2=180000.0, 180000.0
     hasSuspensionOnDriveGear:b=yes
-    dampeningRelaxationRatio:r=0.20000000298023224
-    dampeningCompressionRatio:r=0.10000000149011612
+    dampeningRelaxationRatio:r=0.15000000596046448
+    dampeningCompressionRatio:r=0.05000000074505806
     brokenWheelSteeringDeflection:r=-15.0
-    steeringNodes{
-      wheel_r_01:t="bone_wheel_r_01"
-      wheel_l_01:t="bone_wheel_l_01"
-      wheel_r_03:t="bone_wheel_r_03"
-      wheel_l_03:t="bone_wheel_l_03"
-    }
     steeringDeflection{
-      wheel_l_01:r=32.0
-      wheel_r_01:r=32.0
-      wheel_l_03:r=-12.0
-      wheel_r_03:r=-12.0
+      wheel_l_01:r=30.0
+      wheel_l_02:r=15.0
+      wheel_r_01:r=30.0
+      wheel_r_02:r=15.0
       steeringTau:r=1000000.0
       steeringSpd:r=1.0
       steeringNeutralSpd:r=3.0
+    }
+    steeringNodes{
+      wheel_r_01:t="bone_wheel_r_01"
+      wheel_l_01:t="bone_wheel_l_01"
+      wheel_r_02:t="bone_wheel_r_02"
+      wheel_l_02:t="bone_wheel_l_02"
     }
     wheelsWidth{
       wheel_l_01:r=0.4000000059604645
       wheel_l_02:r=0.4000000059604645
       wheel_r_01:r=0.4000000059604645
       wheel_r_02:r=0.4000000059604645
-      wheel_r_03:r=0.4000000059604645
       wheel_l_03:r=0.4000000059604645
+      wheel_l_04:r=0.4000000059604645
+      wheel_r_03:r=0.4000000059604645
+      wheel_r_04:r=0.4000000059604645
     }
     wheelsDamageWeight{
       wheel_l_01:r=0.05000000074505806
@@ -986,6 +998,8 @@ VehiclePhys{
       wheel_r_02:b=yes
       wheel_l_03:b=yes
       wheel_r_03:b=yes
+      wheel_l_04:b=yes
+      wheel_r_04:b=yes
     }
     wheels{
       wheel_r_01:b=yes
@@ -994,57 +1008,33 @@ VehiclePhys{
       wheel_l_02:b=yes
       wheel_r_03:b=yes
       wheel_l_03:b=yes
-    }
-  }
-  floats{
-    volume:p4=3.799999952316284, 1.4500000476837158, 1.25, 1.0199999809265137
-    volume:p4=3.799999952316284, 1.4500000476837158, -1.25, 1.0199999809265137
-    volume:p4=1.2999999523162842, 1.4500000476837158, 1.0, 0.8999999761581421
-    volume:p4=1.2999999523162842, 1.4500000476837158, -1.0, 0.8999999761581421
-    volume:p4=0.0, 1.4500000476837158, 1.0, 0.8399999737739563
-    volume:p4=0.0, 1.4500000476837158, -1.0, 0.8399999737739563
-    volume:p4=-1.2999999523162842, 1.4500000476837158, 1.0, 0.9240000247955322
-    volume:p4=-1.2999999523162842, 1.4500000476837158, -1.0, 0.9240000247955322
-    volume:p4=-2.5, 1.4500000476837158, 0.0, 0.9959999918937683
-    volume:p4=-4.0, 1.4500000476837158, 1.25, 0.9750000238418579
-    volume:p4=-4.0, 1.4500000476837158, -1.25, 0.9750000238418579
-    waterJet{
-      exhaustNode:t="emtr_waterjet_l"
-      intake:p3=-1.25, 1.2000000476837158, 0.8500000238418579
-      thrust:r=15000.0
-      reverseMult:r=0.30000001192092896
-    }
-    waterJet{
-      exhaustNode:t="emtr_waterjet_r"
-      intake:p3=-1.25, 1.2000000476837158, -0.8500000238418579
-      thrust:r=15000.0
-      reverseMult:r=0.30000001192092896
+      wheel_r_04:b=yes
+      wheel_l_04:b=yes
     }
   }
 }
 PhysSys{
-  find:t="bone_suspension_(\w)_(\d+)$"
+  find:t="^bone_suspension_(\w)_(\d+)$"
   points{
     lever{
-      limitMin:p3=0.0, 0.0, 0.0
-      limitMax:p3=0.0, 0.0, 0.0
-      name:t="bone_suspension_$1_$2"
+      limitMin:p3=0.0, -1.0, 0.0
+      limitMax:p3=0.0, 1.0, 0.0
+      name:t="bone_suspension_c_$2"
     }
-    suspension_01_01{
-      limitMin:p3=-1.0, -1.0, 0.0
-      limitMax:p3=1.0, 1.0, 0.0
-      name:t="bone_suspension_$1_$2_01"
-    }
-    suspension_01_02{
-      limitMin:p3=-1.0, -1.0, 0.0
-      limitMax:p3=1.0, 1.0, 0.0
-      name:t="bone_suspension_$1_$2_02"
-    }
-    wheel{
+    wheel_r_01{
       searchChildren{
         occurence:i=1
-        limitMin:p3=0.0, 0.0, 0.0
-        limitMax:p3=0.0, 0.0, 0.0
+        limitMin:p3=-1.0, -1.0, 0.0
+        limitMax:p3=1.0, 1.0, 0.0
+        parent:t="lever"
+        find:t="bone_wheel_"
+      }
+    }
+    wheel_l_01{
+      searchChildren{
+        occurence:i=2
+        limitMin:p3=-1.0, -1.0, 0.0
+        limitMax:p3=1.0, 1.0, 0.0
         parent:t="lever"
         find:t="bone_wheel_"
       }
@@ -1052,18 +1042,21 @@ PhysSys{
   }
   constraints{
     edge{
+      to:t="wheel_r_01"
       from:t="lever"
-      to:t="wheel"
     }
     edge{
-      from:t="suspension_01_02"
-      to:t="wheel"
-      moveNodes:b=no
+      from:t="lever"
+      to:t="wheel_l_01"
     }
-    edge{
-      from:t="suspension_01_01"
-      to:t="wheel"
-      moveNodes:b=no
+    slider{
+      moveNodes:b=yes
+      rotateSecond:b=no
+      moveSecond:b=yes
+      moveOnly:b=no
+      point:t="lever"
+      from:t="wheel_l_01"
+      to:t="wheel_r_01"
     }
   }
 }
@@ -1206,118 +1199,29 @@ controlDevices{
   }
 }
 cockpit{
-  headPos:p3=0.0, 5.199999809265137, -9.0
-  headPosOnShooting:p3=0.6000000238418579, 5.5, 0.0
-  detectionHeight:r=4.374000072479248
-  zoomOutFov:r=7.5215301513671875
-  zoomInFov:r=2.2526800632476807
-  sightFov:r=3.342900037765503
-  sightName:t="_ussr_9sh38_2"
+  zoomOutFov:r=40.0
+  zoomInFov:r=21.0
+  sightFov:r=20.0
+  sightName:t="default_tank_spg"
+  headPos:p3=0.0, 6.5, -10.0
+  headPosOnShooting:p3=3.75, 4.5, -0.5
+  detectionHeight:r=4.150000095367432
 }
 tank_crew{
   changeTimeMult:r=1.0
   gunner{
     dmPart:t="gunner_dm"
     role:t="tank_gunner"
-    substitute:t="machine_gunner"
+    role:t="loader"
     substitute:t="commander"
-    substitute:t="loader"
   }
   driver{
     dmPart:t="driver_dm"
     role:t="driver"
-    substitute:t="machine_gunner"
-    substitute:t="commander"
-    substitute:t="loader"
-  }
-  loader{
-    dmPart:t="loader_dm"
-    role:t="loader"
-    substitute:t="machine_gunner"
     substitute:t="commander"
   }
   commander{
     dmPart:t="commander_dm"
     role:t="commander"
-    substitute:t="machine_gunner"
   }
-  machine_gunner{
-    dmPart:t="machine_gunner_dm"
-    role:t="radio_gunner"
-  }
-}
-radarAnimations{
-  anim{
-    animatedRadarIdx:i=0
-    radarAntenaSpeed:r=720.0
-    radarAnimVar:t="radar_b_rotate"
-    radarParkingCmdVar:t="bigradar_parking_cmd"
-  }
-  anim{
-    animatedRadarIdx:i=1
-    radarElevationScan:b=yes
-    pitchByTurret:b=yes
-    pitchLimits:p2=-10.0, 85.0
-    radarAntenaSpeed:r=50.0
-    radarAnimPitchVar:t="target_tagging_pitch_rotate"
-  }
-}
-sensors{
-  sensor{
-    blk:t="gamedata/sensors/su_9k_33m3_search.blk"
-    turretIndex:i=1
-    designationFromBody:b=yes
-    designationTurretIndex:i=1
-    radarParkingAzimuth:r=180.0
-    radarParkingPitch:r=0.0
-    radarDeployTime:r=3.0
-    powerButtonIdx:i=0
-    dmPart:t="antenna_target_location_dm"
-    dmPart:t="electronic_equipment_dm"
-    dmPart:t="electronic_equipment_01_dm"
-    ai:b=no
-  }
-  sensor{
-    blk:t="gamedata/sensors/su_9k_33m3_search_ai.blk"
-    turretIndex:i=1
-    designationFromBody:b=yes
-    designationTurretIndex:i=1
-    radarParkingAzimuth:r=180.0
-    radarParkingPitch:r=0.0
-    radarDeployTime:r=3.0
-    powerButtonIdx:i=0
-    dmPart:t="antenna_target_location_dm"
-    dmPart:t="electronic_equipment_dm"
-    dmPart:t="electronic_equipment_01_dm"
-    human:b=no
-  }
-  sensor{
-    blk:t="gamedata/sensors/su_9k_33m3_track.blk"
-    turretIndex:i=1
-    radarParkingAzimuth:r=0.0
-    radarParkingPitch:r=0.0
-    powerButtonIdx:i=-1
-    dmPart:t="antenna_target_tagging_dm"
-    dmPart:t="electronic_equipment_dm"
-    dmPart:t="electronic_equipment_01_dm"
-    ai:b=no
-  }
-  sensor{
-    blk:t="gamedata/sensors/su_9k_33m3_track_ai.blk"
-    turretIndex:i=1
-    radarParkingAzimuth:r=0.0
-    radarParkingPitch:r=0.0
-    powerButtonIdx:i=-1
-    dmPart:t="antenna_target_tagging_dm"
-    dmPart:t="electronic_equipment_dm"
-    dmPart:t="electronic_equipment_01_dm"
-    human:b=no
-  }
-}
-antiAirComplexMenu{
-  isVerticalViewAvailable:b=yes
-  hasTargetList:b=yes
-  hasTurretView:b=yes
-  hasVerticalView:b=yes
-  verticalViewMaxAltitude:r=4.0
 }
