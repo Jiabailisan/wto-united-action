@@ -1,5 +1,5 @@
 // Unit tags and test-drive config for the pilots: clone a playable unit of the same class.
-"@clone:ussr_tor_m1->ussr_ai_sam_radar_5n63s" {}
-"@clone:cn_type_59->cn_m48a1_patton_iii" {}
-"@clone:ussr_destroyer_pr56_bravy->cn_destroyer_type052d" {}
-"@clone:ussr_destroyer_pr56_bravy->ussr_aircraftcarrier_baku" {}
+"@clone:ussr_tor_m1->un_sam_5n63s" {}
+"@clone:cn_type_59->un_m48a1" {}
+"@clone:ussr_destroyer_pr56_bravy->un_type052d" {}
+"@clone:ussr_destroyer_pr56_bravy->un_baku" {}

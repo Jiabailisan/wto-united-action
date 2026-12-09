@@ -31,21 +31,28 @@ const CHAR = 'char.vromfs.bin';
 const PILOT_UNITS = [
   // Reference units are taken from the vehicle's own nation so the card keeps its flag, its
   // economy fields and its crew/modification layout.
-  { id: 'ussr_ai_sam_launcher_5p85se', clone: 'ussr_tor_m1', tags: null, country: 'country_ussr',
+  // Each pilot is a NEW unit file that includes the AI hull and overrides what a player needs.
+  // Patching the stock file is not an option: aces unit patches are not applied by the loader.
+  { id: 'un_sam_5p85se', source: 'ussr_ai_sam_launcher_5p85se', folder: 'tankmodels',
+    clone: 'ussr_tor_m1', tags: null, country: 'country_ussr',
     branch: 'army', unitClass: 'exp_SPAA', rank: 7,
     names: { en: 'S-300 launcher (5P85SE)', zh: 'S-300 发射车（5P85SE）' },
     speed: { fwd: 55, rev: 8 } },
-  { id: 'ussr_ai_sam_radar_5n63s', clone: 'ussr_tor_m1', tags: 'ussr_tor_m1', country: 'country_ussr',
+  { id: 'un_sam_5n63s', source: 'ussr_ai_sam_radar_5n63s', folder: 'tankmodels',
+    clone: 'ussr_tor_m1', tags: 'ussr_tor_m1', country: 'country_ussr',
     branch: 'army', unitClass: 'exp_SPAA', rank: 7,
     names: { en: 'S-300 radar (5N63S)', zh: 'S-300 雷达车（5N63S）' },
     speed: { fwd: 55, rev: 8 } },
-  { id: 'cn_m48a1_patton_iii', clone: 'cn_type_59', tags: 'cn_type_59', country: 'country_china',
+  { id: 'un_m48a1', source: 'cn_m48a1_patton_iii', folder: 'tankmodels',
+    clone: 'cn_type_59', tags: 'cn_type_59', country: 'country_china',
     branch: 'army', unitClass: 'exp_tank', rank: 4,
     names: { en: 'M48A1', zh: 'M48A1' } },
-  { id: 'cn_destroyer_type052d', clone: 'ussr_destroyer_pr56_bravy', tags: 'ussr_destroyer_pr56_bravy', country: 'country_china',
+  { id: 'un_type052d', source: 'cn_destroyer_type052d', folder: 'ships',
+    clone: 'ussr_destroyer_pr56_bravy', tags: 'ussr_destroyer_pr56_bravy', country: 'country_china',
     branch: 'ships', unitClass: 'exp_destroyer', rank: 6,
     names: { en: 'Type 052D', zh: '052D 型驱逐舰' } },
-  { id: 'ussr_aircraftcarrier_baku', clone: 'ussr_destroyer_pr56_bravy', tags: 'ussr_destroyer_pr56_bravy', country: 'country_ussr',
+  { id: 'un_baku', source: 'ussr_aircraftcarrier_baku', folder: 'ships',
+    clone: 'ussr_destroyer_pr56_bravy', tags: 'ussr_destroyer_pr56_bravy', country: 'country_ussr',
     branch: 'ships', unitClass: 'exp_destroyer', rank: 6,
     names: { en: 'Baku', zh: '巴库号' } },
 ];
@@ -160,13 +167,17 @@ writeText(join(out, 'client/packs', CHAR, 'config/wpcost.blk.patch.blk'), wpcost
 writeText(join(out, 'client/packs', CHAR, 'config/unittags.blk.patch.blk'), unitTagsPatch());
 writeText(join(out, 'client/packs', LANG, 'lang/units.csv.patch.csv'), pilotNamesCsv());
 for (const unit of PILOT_UNITS) {
-  if (!unit.speed) continue;
-  const folder = unit.branch === 'ships' ? 'ships' : 'tankmodels';
-  const target = join(out, 'client/packs', ACES, 'gamedata/units', folder, unit.id + '.blk.patch.blk');
-  writeText(target,
-    '// AI-only hulls often ship with no usable speed; give the pilot one so it can be driven.\n'
-    + '"@override:maxFwdSpeed":r = ' + unit.speed.fwd + '\n'
-    + '"@override:maxRevSpeed":r = ' + unit.speed.rev + '\n');
+  const target = join(out, 'client/packs', ACES, 'gamedata/units', unit.folder, unit.id + '.blk');
+  const lines = [
+    '// Player version of an AI-only hull: inherit the stock unit, then change what a driveable',
+    '// vehicle needs. The loader compiles this include at build time.',
+    'include "' + unit.source + '.blk"',
+  ];
+  if (unit.speed) {
+    lines.push('"@override:maxFwdSpeed":r = ' + unit.speed.fwd);
+    lines.push('"@override:maxRevSpeed":r = ' + unit.speed.rev);
+  }
+  writeText(target, lines.join('\n') + '\n');
 }
 writeText(join(out, 'client/packs', ACES, 'config/gui.blk.patch.blk'), guiFlagPatch());
 writeText(join(out, 'client/packs', LANG, 'lang/_common_languages.csv.patch.csv'), countryCsvPatch());

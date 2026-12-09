@@ -13,19 +13,19 @@ country_un {
       }
     }
     range {
-      ussr_ai_sam_launcher_5p85se {
+      un_sam_5p85se {
         rank:i = 7
         reqAir:t = ""
       }
     }
     range {
-      ussr_ai_sam_radar_5n63s {
+      un_sam_5n63s {
         rank:i = 7
         reqAir:t = ""
       }
     }
     range {
-      cn_m48a1_patton_iii {
+      un_m48a1 {
         rank:i = 4
         reqAir:t = ""
       }
@@ -61,13 +61,13 @@ country_un {
       }
     }
     range {
-      cn_destroyer_type052d {
+      un_type052d {
         rank:i = 6
         reqAir:t = ""
       }
     }
     range {
-      ussr_aircraftcarrier_baku {
+      un_baku {
         rank:i = 6
         reqAir:t = ""
       }

@@ -1,0 +1,3 @@
+// Player version of an AI-only hull: inherit the stock unit, then change what a driveable
+// vehicle needs. The loader compiles this include at build time.
+include "ussr_aircraftcarrier_baku.blk"

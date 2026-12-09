@@ -1,34 +1,34 @@
 // Economy entries for the pilot AI-only units: cloned from a playable unit of the same class so
 // every required field exists, then re-homed to the United Action branch.
-"@clone:ussr_tor_m1->ussr_ai_sam_launcher_5p85se" {
+"@clone:ussr_tor_m1->un_sam_5p85se" {
   country:t = "country_ussr"
   unitClass:t = "exp_SPAA"
   rank:i = 7
   economicRank:i = 7
   reqAir:t = ""
 }
-"@clone:ussr_tor_m1->ussr_ai_sam_radar_5n63s" {
+"@clone:ussr_tor_m1->un_sam_5n63s" {
   country:t = "country_ussr"
   unitClass:t = "exp_SPAA"
   rank:i = 7
   economicRank:i = 7
   reqAir:t = ""
 }
-"@clone:cn_type_59->cn_m48a1_patton_iii" {
+"@clone:cn_type_59->un_m48a1" {
   country:t = "country_china"
   unitClass:t = "exp_tank"
   rank:i = 4
   economicRank:i = 4
   reqAir:t = ""
 }
-"@clone:ussr_destroyer_pr56_bravy->cn_destroyer_type052d" {
+"@clone:ussr_destroyer_pr56_bravy->un_type052d" {
   country:t = "country_china"
   unitClass:t = "exp_destroyer"
   rank:i = 6
   economicRank:i = 6
   reqAir:t = ""
 }
-"@clone:ussr_destroyer_pr56_bravy->ussr_aircraftcarrier_baku" {
+"@clone:ussr_destroyer_pr56_bravy->un_baku" {
   country:t = "country_ussr"
   unitClass:t = "exp_destroyer"
   rank:i = 6

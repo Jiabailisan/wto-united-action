@@ -1,0 +1,5 @@
+// Player version of an AI-only hull: inherit the stock unit, then change what a driveable
+// vehicle needs. The loader compiles this include at build time.
+include "ussr_ai_sam_radar_5n63s.blk"
+"@override:maxFwdSpeed":r = 55
+"@override:maxRevSpeed":r = 8
