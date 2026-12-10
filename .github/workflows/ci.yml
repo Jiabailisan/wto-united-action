@@ -18,3 +18,10 @@ jobs:
       # Runs both the structural/server checks and the panel state machine.
       - name: self-check
         run: node tools/self-check.mjs
+      # The GUI script patches cannot be matched against the client here (the game scripts are not
+      # in this repository), so this compares the fragments with the fingerprints recorded from
+      # 2.61.0.67 in tools/fixtures/gui-patches.json: an edited fragment, a missing fingerprint or
+      # a patch that names another build fails. The full match needs a client and is step 3 of
+      # README's installation (node tools/self-check.mjs --game "<client>").
+      - name: gui fragment fixtures
+        run: node tools/check-gui-fixtures.mjs

@@ -17,7 +17,8 @@ import { sharedNames } from './lib/archive-names.mjs';
 
 const args = new Map();
 for (let i = 2; i < process.argv.length; i += 2) args.set(process.argv[i], process.argv[i + 1]);
-const modDir = resolve(args.get('--mod') ?? join(dirname(fileURLToPath(import.meta.url)), '..'));
+const toolsDir = dirname(fileURLToPath(import.meta.url));
+const modDir = resolve(args.get('--mod') ?? join(toolsDir, '..'));
 const gameArg = args.get('--game');
 
 const problems = [];
@@ -51,6 +52,18 @@ else console.log('  note  panel icons not generated yet (run tools/generate.mjs)
 report(existsSync(join(modDir, 'assets', 'names.json')), 'panel names');
 report(existsSync(join(modDir, 'assets', 'countries.json')), 'panel countries');
 
+// GUI fragment fingerprints: the offline half of the client check, and the only half CI can run
+// (the game scripts are not in the repository).
+const guiFixtures = join(toolsDir, 'check-gui-fixtures.mjs');
+if (existsSync(guiFixtures)) {
+  try {
+    execFileSync(process.execPath, [guiFixtures], { stdio: 'pipe' });
+    report(true, 'gui fragment fixtures (offline)');
+  } catch {
+    report(false, 'gui fragment fixtures (offline)', 'run node tools/check-gui-fixtures.mjs to see the details');
+  }
+}
+
 // ------------------------------------------------------------------ client scripts
 if (gameArg) {
   const game = existsSync(join(gameArg, 'wtoffline/stock/char.vromfs.bin')) ? join(gameArg, 'wtoffline/stock') : gameArg;
@@ -69,6 +82,16 @@ if (gameArg) {
   ];
   for (const [dir, path, frag] of checks) {
     report(matchesOnce(script(gui, path), fragment(dir, frag)), 'fragment ' + dir + '/' + frag + ' matches ' + path.split('/').pop());
+  }
+  // The fragments above are only meaningful for the build they were recorded from: fingerprint
+  // every target script (tools/fixtures/gui-patches.json) and confirm this client is that build.
+  if (existsSync(guiFixtures)) {
+    try {
+      execFileSync(process.execPath, [guiFixtures, '--game', gameArg], { stdio: 'pipe' });
+      report(true, 'gui fixtures were recorded from this client build');
+    } catch {
+      report(false, 'gui fixtures were recorded from this client build', 'run node tools/check-gui-fixtures.mjs --game "<client>"');
+    }
   }
   const wpcost = decodeBlk(getFile(char, 'config/wpcost.blk'), sharedNames(char));
   const listed = [...read('client/packs/char.vromfs.bin/config/shop.blk.patch.blk').matchAll(/^ {6}([a-z0-9_]+) \{$/gm)].map((m) => m[1]);

@@ -1,0 +1,95 @@
+{
+  "build": "2.61.0.67",
+  "recorded_from": "gui.vromfs.bin of a 2.61.0.67 client (read-only)",
+  "recorded_by": "node tools/record-gui-fixtures.mjs",
+  "scripts": {
+    "scripts/options/countryflagspreset.nut": {
+      "bytes": 1899,
+      "lines": 54,
+      "sha256": "9cad2c6b0cbad78b7a87d914e5c791e830826db192761220125404841b937e7e"
+    },
+    "scripts/mainmenu/topmenubuttonsconfigs.nut": {
+      "bytes": 19594,
+      "lines": 472,
+      "sha256": "b62dd8074e90c7b6794c9245f3a632f2e2b896eac46e1f9014120c32ad3e221a"
+    },
+    "scripts/mainmenu/topmenusectionsconfigs.nut": {
+      "bytes": 3604,
+      "lines": 131,
+      "sha256": "125872973942e5075d403d15f1d8c77ca0e9a6aaade44252eaa72fdc7b3a0b49"
+    },
+    "scripts/unit/unit.nut": {
+      "bytes": 26477,
+      "lines": 768,
+      "sha256": "acfe44f9ac73f95d5ffcf5d921c10e8cde5aeb882e39caeb9faa9191b172e3f9"
+    },
+    "scripts/slotbar/slotbarwidget.nut": {
+      "bytes": 73247,
+      "lines": 2036,
+      "sha256": "7d0f3f46c896bed578ec7595e4f7346e6f3991aec07f0639930c3624e7c50b27"
+    },
+    "scripts/slotbar/slotbarpresets.nut": {
+      "bytes": 25116,
+      "lines": 731,
+      "sha256": "206848a50095409e5f762c60a9fa4063844a1378943ac48854cad49a3d32ac5d"
+    }
+  },
+  "fragments": {
+    "flag-fallback/find.nut": {
+      "script": "scripts/options/countryflagspreset.nut",
+      "bytes": 28,
+      "sha256": "ba541f0dae4785b517bef909e8044c7e4af8fba3e82686bf655697d69b0a9fe3",
+      "line": 29,
+      "occurrences": 1
+    },
+    "panel-menu/find-import.nut": {
+      "script": "scripts/mainmenu/topmenubuttonsconfigs.nut",
+      "bytes": 54,
+      "sha256": "5cab1b9e50235bfabae6a6a5aa89062b740ffbbcae8a870ba8afc1b22f904521",
+      "line": 11,
+      "occurrences": 1
+    },
+    "panel-menu/find-entry.nut": {
+      "script": "scripts/mainmenu/topmenubuttonsconfigs.nut",
+      "bytes": 25,
+      "sha256": "44f5c27eedf7765a301b09ac3bf994aac3f4861d137ff366e7aac37e67986b9f",
+      "line": 454,
+      "occurrences": 1
+    },
+    "panel-menu-sections/find.nut": {
+      "script": "scripts/mainmenu/topmenusectionsconfigs.nut",
+      "bytes": 57,
+      "sha256": "171427ea088835b88a97f286362b7aed7626dd0f8a6cf0d86623b092b12593f2",
+      "line": 125,
+      "occurrences": 1
+    },
+    "un-crew-assign/find.nut": {
+      "script": "scripts/unit/unit.nut",
+      "bytes": 109,
+      "sha256": "ff37381a9b64d05a03344deee56aaa0ccf1014b8c8cd1a74b5b59d160b960845",
+      "line": 540,
+      "occurrences": 1
+    },
+    "un-flag-icon/find.nut": {
+      "script": "scripts/slotbar/slotbarwidget.nut",
+      "bytes": 90,
+      "sha256": "c5799bfde1bba90375f28b903858ca66e7dd1e0eda6adbd3fd4d9e32352ebfaa",
+      "line": 647,
+      "occurrences": 1
+    },
+    "un-preset-guard/find-empty.nut": {
+      "script": "scripts/slotbar/slotbarpresets.nut",
+      "bytes": 50,
+      "sha256": "30eefbb167a2f2e53904628537a0f31c5d0820f6887cf88f0545dc41f6a6efd2",
+      "line": 162,
+      "occurrences": 1
+    },
+    "un-preset-guard/find-assert.nut": {
+      "script": "scripts/slotbar/slotbarpresets.nut",
+      "bytes": 136,
+      "sha256": "be12c6b5fac93ef7f380d0c68af749f48ae03f15576205c26be51a3c5b1db444",
+      "line": 170,
+      "occurrences": 1
+    }
+  }
+}
