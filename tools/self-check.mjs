@@ -11,8 +11,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { decodeBlk, parseSharedNameMap } from './lib/blk/src/index.ts';
-import { readArchive, getFile, NAME_MAP_PATH } from './lib/vromfs/src/index.ts';
+import { decodeBlk } from './lib/blk/src/index.ts';
+import { readArchive, getFile } from './lib/vromfs/src/index.ts';
+import { sharedNames } from './lib/archive-names.mjs';
 
 const args = new Map();
 for (let i = 2; i < process.argv.length; i += 2) args.set(process.argv[i], process.argv[i + 1]);
@@ -366,10 +367,4 @@ if (problems.length > 0) {
   process.exitCode = 1;
 } else {
   console.log('\nself-check passed');
-}
-
-function sharedNames(archive) {
-  const dictionary = [...archive.files.entries()].find(([path]) => path.endsWith('.dict'))?.[1];
-  const names = archive.files.has(NAME_MAP_PATH) ? parseSharedNameMap(getFile(archive, NAME_MAP_PATH), dictionary).names : [];
-  return { names, dictionary };
 }

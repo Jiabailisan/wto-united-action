@@ -17,8 +17,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decodeBlk, parseSharedNameMap } from './lib/blk/src/index.ts';
-import { readArchive, getFile, NAME_MAP_PATH } from './lib/vromfs/src/index.ts';
+import { decodeBlk } from './lib/blk/src/index.ts';
+import { readArchive, getFile } from './lib/vromfs/src/index.ts';
+import { sharedNames } from './lib/archive-names.mjs';
 import { BRANCH_OF_CLASS, CLASS_ORDER, BRANCH_ORDER } from '../shared/vehicle-classes.mjs';
 
 const CHAR = 'char.vromfs.bin';
@@ -326,8 +327,8 @@ const countries = {};
 for (const [key, row] of countryCsv.rows) {
   if (!key.startsWith('country_')) continue;
   countries[key] = {
-    en: clean(row[EN_COL]) || key,
-    zh: clean((ZH_COL >= 0 ? row[ZH_COL] : '') || (HZH_COL >= 0 ? row[HZH_COL] : '')) || key,
+    en: stripGlyphs(row[EN_COL]) || key,
+    zh: stripGlyphs((ZH_COL >= 0 ? row[ZH_COL] : '') || (HZH_COL >= 0 ? row[HZH_COL] : '')) || key,
   };
 }
 writeText(join(out, 'assets', 'countries.json'), JSON.stringify(countries));
@@ -469,12 +470,6 @@ function resolveAtlasesPath(base) {
   return found;
 }
 
-function sharedNames(archive) {
-  const dictionary = [...archive.files.entries()].find(([path]) => path.endsWith('.dict'))?.[1];
-  const names = archive.files.has(NAME_MAP_PATH) ? parseSharedNameMap(getFile(archive, NAME_MAP_PATH), dictionary).names : [];
-  return { names, dictionary };
-}
-
 function textFile(archive, path) {
   const file = archive.files.get(path);
   if (!file) throw new Error('the lang pack has no ' + path);
@@ -512,13 +507,11 @@ function splitCsvLine(line) {
 /** Gaijin prefixes shared vehicle names with U+2417 (nation glyph) and hides U+200B in some rows. */
 function stripGlyphs(value) { return String(value ?? '').replace(/[\u2417\u200b]/g, '').trim(); }
 
-function clean(value) { return stripGlyphs(value); }
-
 function localizedName(id, suffix) {
   const row = unitsCsv.rows.get(id + suffix);
   if (!row) return undefined;
-  const en = clean(row[EN_COL]) || id;
-  const zh = clean((ZH_COL >= 0 ? row[ZH_COL] : '') || (HZH_COL >= 0 ? row[HZH_COL] : '')) || en;
+  const en = stripGlyphs(row[EN_COL]) || id;
+  const zh = stripGlyphs((ZH_COL >= 0 ? row[ZH_COL] : '') || (HZH_COL >= 0 ? row[HZH_COL] : '')) || en;
   return { en, zh };
 }
 
