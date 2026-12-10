@@ -1,6 +1,7 @@
 /**
  * Vehicle class -> tech-tree branch, shared by tools/generate.mjs (client data) and
- * server/index.ts (panel filtering), so the two can never drift apart.
+ * server/index.ts (panel filtering). The branch only has the five pages in BRANCH_ORDER, so
+ * generate.mjs leaves a class that is missing here out of the tree instead of inventing a page.
  */
 export const BRANCH_OF_CLASS = {
   exp_fighter: 'aviation', exp_assault: 'aviation', exp_bomber: 'aviation',
@@ -22,6 +23,12 @@ export const CLASS_ORDER = [
 /** Page order of the branch. */
 export const BRANCH_ORDER = ['army', 'aviation', 'helicopters', 'ships', 'boats'];
 
+/**
+ * Panel branch of a unit class. A class this branch has no page for - the client's exp_human and
+ * exp_transport, whose firearms / transport pages exist only when another mod adds them - is
+ * 'other', never 'army': calling it Ground would list infantry as a line-up candidate and let the
+ * panel write a rifle into a country_un crew slot.
+ */
 export function branchOfClass(unitClass) {
-  return BRANCH_OF_CLASS[unitClass] ?? 'army';
+  return BRANCH_OF_CLASS[unitClass] ?? 'other';
 }
