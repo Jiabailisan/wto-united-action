@@ -377,7 +377,9 @@ $('accountSel').onchange = function () {
   // request (load or save) for the old account becomes stale.
   resetDraft();
   applyStaticText();
-  loadData();
+  // Same failure report as the reload button: loadData() rejects when the local server is gone,
+  // and an unhandled rejection would leave the header with no message at all.
+  loadData().catch(function () { $('msg').textContent = t('failed')(t('errors').NETWORK); });
 };
 
 function api(path) {
