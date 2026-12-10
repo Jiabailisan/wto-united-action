@@ -97,6 +97,14 @@ const release = (key) => {
 
 // ---------------------------------------------------------------- evaluate the panel
 const run = new Function('document', 'localStorage', 'window', 'fetch', 'navigator', 'Date', script);
+
+// A second evaluation that hands the language tables back: both must key the same entries, or a
+// message exists in one language only and the panel falls back to an error code.
+const i18n = new Function('document', 'localStorage', 'window', 'fetch', 'navigator', 'Date',
+  script + '\n; return I18N;')(document, localStorage, window, fetchImpl, { language: 'zh-CN' }, Date);
+const keysOf = (table) => Object.keys(table).sort().join(',');
+check('both languages carry the same panel keys', keysOf(i18n.zh) === keysOf(i18n.en), keysOf(i18n.zh));
+check('both languages carry the same error keys', keysOf(i18n.zh.errors) === keysOf(i18n.en.errors), keysOf(i18n.zh.errors));
 const boot = (overrides = {}, preHold = null) => {
   routes = new Map(Object.entries({
     session: { player: 'A', players: ['A', 'B'] },

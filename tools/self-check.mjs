@@ -8,7 +8,7 @@
  *                                                  the client's own scripts and the vehicle list
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { decodeBlk } from './lib/blk/src/index.ts';
@@ -238,6 +238,7 @@ try {
   refreshHook(wide, 'user-wide');
   report((wide.blocks.find((b) => b.name === 'crews')?.blocks ?? []).length === 20, 'twenty crew slots are created');
   report(JSON.parse(readFileSync(configPath, 'utf8')).slots === 20, 'the size is persisted to united-action.config.json');
+  report(readdirSync(modDir).filter((name) => name.startsWith('united-action.config.json.')).length === 0, 'a saved size leaves no temp file behind');
 
   const shrunk = JSON.parse(configRoute({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots: 5 }) }).body);
   report(shrunk.slots === 5, 'config API accepts 5 slots');
@@ -254,6 +255,38 @@ try {
 }
 
 // ---------------------------------------------------------------- audit regressions
+// the config file is written atomically and a failing write is reported, not swallowed
+{
+  // Inside a copy of the mod folder, united-action.config.json is a *directory*: the temp file
+  // can be created, the rename over the target cannot, so the failure path runs on any OS
+  // without relying on folder permissions.
+  const blockedDir = join(modDir, 'tools', '.tmp-atomic-write');
+  rmSync(blockedDir, { recursive: true, force: true });
+  mkdirSync(join(blockedDir, 'united-action.config.json'), { recursive: true });
+  try {
+    const blockedRoutes = new Map();
+    const blocked = await import(pathToFileURL(join(modDir, 'server/index.ts')).href + '?atomic=' + Date.now());
+    blocked.default.setup({
+      modDir: blockedDir,
+      logger: { info() {}, warn() {} },
+      storage: { forPlayer() { return { read: () => undefined, write() {} }; } },
+      hooks: { onDatasetsLoaded() {}, profile: { onRefresh() {} } },
+      routes: { http: { register(path, fn) { blockedRoutes.set(path, fn); } } },
+    });
+    const configRoute = blockedRoutes.get('/api/config');
+    const failed = configRoute({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots: 30 }) });
+    const payload = JSON.parse(failed.body);
+    report(failed.status === 500 && payload.ok === false && payload.error === 'WRITE_FAILED',
+      'a config write that cannot land reports WRITE_FAILED', JSON.stringify(payload));
+    report(JSON.parse(configRoute({ method: 'GET', path: '/api/config', query: {} }).body).slots === 10,
+      'a failed config write keeps the previous size');
+    const leftover = readdirSync(blockedDir).filter((name) => name.startsWith('united-action.config.json.'));
+    report(leftover.length === 0, 'a failed config write leaves no temp file', leftover.join(','));
+  } finally {
+    rmSync(blockedDir, { recursive: true, force: true });
+  }
+}
+
 const slotVehicleIn = (crew) => (crew.blocks.find((b) => b.name === 'aircrafts')?.params ?? []).find((p) => p.name === 'current')?.value.value ?? '';
 const crewIds = (profile) => profile.blocks.find((b) => b.name === 'crews').blocks.map((c) => c.name);
 const configPost = (slots) => JSON.parse(routes.get('/api/config')({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots }) }).body);

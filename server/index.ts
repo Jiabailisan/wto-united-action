@@ -5,7 +5,7 @@
  * exists. The line-up is built in the web panel, which fills the current player's country_un crew
  * slots with vehicles that player owns (apps/server checks "slot exists" and "vehicle owned").
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { branchOfClass } from '../shared/vehicle-classes.mjs';
 
@@ -13,6 +13,7 @@ import { branchOfClass } from '../shared/vehicle-classes.mjs';
 const DEFAULT_UN_SLOTS = 10;
 const MAX_UN_SLOTS = 100;
 const COUNTRY = 'country_un';
+const CONFIG_FILE = 'united-action.config.json';
 
 interface BlkValue { readonly type?: string; readonly value?: unknown }
 interface BlkParam { name: string; value: BlkValue }
@@ -44,7 +45,7 @@ interface ModContext {
 export default {
   setup(ctx: ModContext) {
     let UN_SLOTS = DEFAULT_UN_SLOTS;
-    const configured = readJson<{ slots?: unknown }>(ctx, 'united-action.config.json')?.slots;
+    const configured = readJson<{ slots?: unknown }>(ctx, CONFIG_FILE)?.slots;
     if (typeof configured === 'number' && Number.isFinite(configured)) {
       UN_SLOTS = Math.min(MAX_UN_SLOTS, Math.max(1, Math.trunc(configured)));
       ctx.logger.info('united-action: line-up slots = ' + UN_SLOTS);
@@ -167,8 +168,16 @@ export default {
       if (body === undefined) return json(400, { ok: false, error: 'BAD_JSON' });
       const wanted = (body as { slots?: unknown })?.slots;
       if (typeof wanted !== 'number' || !Number.isFinite(wanted)) return json(400, { ok: false, error: 'BAD_REQUEST' });
-      UN_SLOTS = Math.min(MAX_UN_SLOTS, Math.max(1, Math.trunc(wanted)));
-      writeFileSync(join(ctx.modDir, 'united-action.config.json'), JSON.stringify({ slots: UN_SLOTS }, null, 2) + '\n', 'utf8');
+      const next = Math.min(MAX_UN_SLOTS, Math.max(1, Math.trunc(wanted)));
+      // The file is the record: write it before adopting the value, so a read-only mod folder
+      // leaves the panel and the crews on the size the file still says instead of half-applying.
+      try {
+        writeJsonAtomic(join(ctx.modDir, CONFIG_FILE), { slots: next });
+      } catch (error) {
+        ctx.logger.warn('united-action: cannot save ' + CONFIG_FILE + ': ' + describeError(error));
+        return json(500, { ok: false, error: 'WRITE_FAILED', slots: UN_SLOTS });
+      }
+      UN_SLOTS = next;
       ctx.logger.info('united-action: line-up slots set to ' + UN_SLOTS);
       return json(200, { ok: true, slots: UN_SLOTS });
     });
@@ -208,6 +217,34 @@ export default {
 
 function json(status: number, value: unknown) {
   return { status, contentType: 'application/json; charset=utf-8', body: JSON.stringify(value) };
+}
+
+/**
+ * Write a JSON file through a temporary file in the same folder and rename it over the target.
+ *
+ * A plain writeFileSync leaves a truncated file behind when the format run fills the disk or the
+ * process dies mid-write, and this file is the only record of the configured line-up size. With
+ * rename the swap is atomic, and a folder that cannot be written throws before anything exists;
+ * the temp file is removed again when the rename itself fails.
+ */
+function writeJsonAtomic(path: string, value: unknown): void {
+  const temp = path + '.' + process.pid + '.tmp';
+  try {
+    writeFileSync(temp, JSON.stringify(value, null, 2) + '\n', 'utf8');
+    renameSync(temp, path);
+  } catch (error) {
+    try {
+      unlinkSync(temp);
+    } catch {
+      // The temp file was never created: nothing to clean up.
+    }
+    throw error;
+  }
+}
+
+/** The message of an unknown thrown value, for a log line that stays readable. */
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function contentTypeOf(name: string): string {
