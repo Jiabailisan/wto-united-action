@@ -84,7 +84,7 @@ var I18N = {
     unowned: '未拥有', unownedHint: '这辆还没有获得，先研发/购买后才能进队列',
     draft: '有未保存的改动，已保留当前选择',
     limit: function () { return '最多 ' + SLOTS + ' 辆'; },
-    errors: { NO_CATALOGUE: '服务器还没读到大名单，进一次机库再保存', NO_PROFILE: '还没读到你的档案，先进入一次游戏', NO_ACCOUNT: '检测到多个账号，请先在标题栏选择要编辑的账号', LOADING: '正在加载该账号的队列，请稍候', BAD_JSON: '请求格式错误', BAD_REQUEST: '缺少 vehicles 列表', WRITE_FAILED: '无法保存队列格数（模组目录不可写）', NETWORK: '无法连接本地服务器' }
+    errors: { NO_CATALOGUE: '服务器还没读到大名单，进一次机库再保存', NO_PROFILE: '还没读到你的档案，先进入一次游戏', NO_ACCOUNT: '检测到多个账号，请先在标题栏选择要编辑的账号', LOADING: '正在加载该账号的队列，请稍候', BAD_JSON: '请求格式错误', BAD_REQUEST: '缺少 vehicles 列表', WRITE_FAILED: '无法保存队列格数（模组目录不可写）', FORBIDDEN_ORIGIN: '写入被拒：只能从本机面板保存', NETWORK: '无法连接本地服务器' }
   },
   en: {
     title: 'United Action line-up',
@@ -104,7 +104,7 @@ var I18N = {
     unowned: 'Not owned', unownedHint: 'You do not own this vehicle yet - research or buy it first',
     draft: 'Unsaved changes kept',
     limit: function () { return SLOTS + ' vehicles at most'; },
-    errors: { NO_CATALOGUE: 'The server has not loaded the vehicle list yet - enter the hangar once', NO_PROFILE: 'No profile read yet - enter the game once', NO_ACCOUNT: 'More than one account found: pick the one to edit in the header', LOADING: 'Loading this account line-up, please wait', BAD_JSON: 'Malformed request', BAD_REQUEST: 'vehicles[] is required', WRITE_FAILED: 'Cannot save the slot count (the mod folder is not writable)', NETWORK: 'Cannot reach the local server' }
+    errors: { NO_CATALOGUE: 'The server has not loaded the vehicle list yet - enter the hangar once', NO_PROFILE: 'No profile read yet - enter the game once', NO_ACCOUNT: 'More than one account found: pick the one to edit in the header', LOADING: 'Loading this account line-up, please wait', BAD_JSON: 'Malformed request', BAD_REQUEST: 'vehicles[] is required', WRITE_FAILED: 'Cannot save the slot count (the mod folder is not writable)', FORBIDDEN_ORIGIN: 'Write refused: only the local panel may save', NETWORK: 'Cannot reach the local server' }
   }
 };
 var lang = localStorage.getItem('ua-lang') || ((navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en');

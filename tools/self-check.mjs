@@ -132,7 +132,14 @@ datasetsHook({ vehicles: [
 ] });
 
 const lineupRoute = routes.get('/api/lineup');
-const post = (vehicles, body) => JSON.parse(lineupRoute({ method: 'POST', path: '/api/lineup', query: {}, body: body ?? JSON.stringify({ vehicles }) }).body);
+// The panel's own fetch: served from the local server, so the request carries that Host and the
+// matching Origin. The origin guard has its own tests below.
+const PANEL_HOST = '127.0.0.1:27015';
+const localHeaders = { host: PANEL_HOST, origin: 'http://' + PANEL_HOST };
+const httpPost = (route, path, query, body, headers) => route({
+  method: 'POST', path, query: query ?? {}, headers: headers === undefined ? localHeaders : headers, body,
+});
+const post = (vehicles, body, headers) => JSON.parse(httpPost(lineupRoute, '/api/lineup', {}, body ?? JSON.stringify({ vehicles }), headers).body);
 
 const profileA = profileOf(['us_m2a4']);
 const profileB = profileOf(['us_f2a']);
@@ -168,14 +175,14 @@ report(trainedD.includes('us_m2a4') && trainedD.includes('us_f2a'), 'training hi
 
 // the panel names its account, so a profile read for another one cannot hijack the write
 report(routes.has('/api/session'), 'session route');
-const call = (query, body) => JSON.parse(lineupRoute({ method: 'POST', path: '/api/lineup', query: query || {}, body: body ?? JSON.stringify({ vehicles: ['us_m2a4'] }) }).body);
+const call = (query, body) => JSON.parse(httpPost(lineupRoute, '/api/lineup', query || {}, body ?? JSON.stringify({ vehicles: ['us_m2a4'] })).body);
 refreshHook(profileB, 'user-b');
 report(call({ player: 'user-a' }).vehicles.join() === 'us_m2a4', 'explicit player wins over the last read profile');
 report(JSON.stringify(stores.get('user-b').value.vehicles) === JSON.stringify(['us_f2a']), 'the active player stays untouched', JSON.stringify(stores.get('user-b').value));
 report(call({ player: 'ghost' }).error === 'NO_PROFILE', 'unknown player is rejected');
 const gotA = JSON.parse(lineupRoute({ method: 'GET', path: '/api/lineup', query: { player: 'user-a' } }).body);
 report(gotA.player === 'user-a' && gotA.vehicles.join() === 'us_m2a4', 'GET honours the named player');
-const errBody = JSON.parse(lineupRoute({ method: 'POST', path: '/api/lineup', query: { player: 'ghost' }, body: '{}' }).body);
+const errBody = JSON.parse(httpPost(lineupRoute, '/api/lineup', { player: 'ghost' }, '{}').body);
 report(errBody.ok === false && !('vehicles' in errBody), 'error payload carries no vehicles array');
 
 // ownership must follow the same account as the line-up
@@ -206,8 +213,8 @@ report(icon.status === 200, 'icon resolves without an extension', String(icon.st
 if (madeIcon) rmSync(tempIcon, { force: true });
 
 // malformed bodies
-report(JSON.parse(lineupRoute({ method: 'POST', path: '/api/lineup', query: {}, body: 'null' }).body).error === 'BAD_REQUEST', 'null body rejected');
-report(JSON.parse(lineupRoute({ method: 'POST', path: '/api/lineup', query: {}, body: '{' }).body).error === 'BAD_JSON', 'broken json rejected');
+report(JSON.parse(httpPost(lineupRoute, '/api/lineup', {}, 'null').body).error === 'BAD_REQUEST', 'null body rejected');
+report(JSON.parse(httpPost(lineupRoute, '/api/lineup', {}, '{').body).error === 'BAD_JSON', 'broken json rejected');
 
 // coastal classes map to the boats branch
 const catalogue = JSON.parse(routes.get('/api/vehicles')({ method: 'GET', path: '/api/vehicles', query: {} }).body);
@@ -232,7 +239,7 @@ try {
   const cfgGet = JSON.parse(configRoute({ method: 'GET', path: '/api/config', query: {} }).body);
   report(cfgGet.slots === 10 && cfgGet.max === 100, 'config API reports the current size', JSON.stringify(cfgGet));
 
-  const grown = JSON.parse(configRoute({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots: 20 }) }).body);
+  const grown = JSON.parse(httpPost(configRoute, '/api/config', {}, JSON.stringify({ slots: 20 })).body);
   report(grown.ok === true && grown.slots === 20, 'config API accepts 20 slots', JSON.stringify(grown));
   const wide = { name: 'profile', params: [], blocks: [{ name: 'hangar', params: [], blocks: [] }] };
   refreshHook(wide, 'user-wide');
@@ -240,15 +247,15 @@ try {
   report(JSON.parse(readFileSync(configPath, 'utf8')).slots === 20, 'the size is persisted to united-action.config.json');
   report(readdirSync(modDir).filter((name) => name.startsWith('united-action.config.json.')).length === 0, 'a saved size leaves no temp file behind');
 
-  const shrunk = JSON.parse(configRoute({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots: 5 }) }).body);
+  const shrunk = JSON.parse(httpPost(configRoute, '/api/config', {}, JSON.stringify({ slots: 5 })).body);
   report(shrunk.slots === 5, 'config API accepts 5 slots');
   refreshHook(wide, 'user-wide');
   report((wide.blocks.find((b) => b.name === 'crews')?.blocks ?? []).length === 5, 'surplus slots are removed from the active list');
   report((wide.blocks.find((b) => b.name === 'wtoClosedCrews')?.blocks ?? []).length === 15, 'surplus slots are parked as closed crews');
 
-  const clamped = JSON.parse(configRoute({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots: 999 }) }).body);
+  const clamped = JSON.parse(httpPost(configRoute, '/api/config', {}, JSON.stringify({ slots: 999 })).body);
   report(clamped.slots === 100, 'out-of-range values are clamped to the 100 hard cap');
-  const bad = JSON.parse(configRoute({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots: 'x' }) }).body);
+  const bad = JSON.parse(httpPost(configRoute, '/api/config', {}, JSON.stringify({ slots: 'x' })).body);
   report(bad.ok === false && bad.error === 'BAD_REQUEST', 'non-numeric size is rejected');
 } finally {
   if (originalConfig !== null) writeFileSync(configPath, originalConfig);
@@ -274,7 +281,7 @@ try {
       routes: { http: { register(path, fn) { blockedRoutes.set(path, fn); } } },
     });
     const configRoute = blockedRoutes.get('/api/config');
-    const failed = configRoute({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots: 30 }) });
+    const failed = httpPost(configRoute, '/api/config', {}, JSON.stringify({ slots: 30 }));
     const payload = JSON.parse(failed.body);
     report(failed.status === 500 && payload.ok === false && payload.error === 'WRITE_FAILED',
       'a config write that cannot land reports WRITE_FAILED', JSON.stringify(payload));
@@ -289,7 +296,39 @@ try {
 
 const slotVehicleIn = (crew) => (crew.blocks.find((b) => b.name === 'aircrafts')?.params ?? []).find((p) => p.name === 'current')?.value.value ?? '';
 const crewIds = (profile) => profile.blocks.find((b) => b.name === 'crews').blocks.map((c) => c.name);
-const configPost = (slots) => JSON.parse(routes.get('/api/config')({ method: 'POST', path: '/api/config', query: {}, body: JSON.stringify({ slots }) }).body);
+const configPost = (slots) => JSON.parse(httpPost(routes.get('/api/config'), '/api/config', {}, JSON.stringify({ slots })).body);
+
+// a write is accepted only from the panel the local server itself serves
+{
+  const originProfile = profileOf(['us_m2a4']);
+  refreshHook(originProfile, 'user-origin');
+  const saveWith = (headers) => {
+    const response = httpPost(lineupRoute, '/api/lineup', { player: 'user-origin' }, JSON.stringify({ vehicles: ['us_m2a4'] }), headers);
+    return { status: response.status, body: JSON.parse(response.body) };
+  };
+  const slotsBefore = JSON.parse(routes.get('/api/config')({ method: 'GET', path: '/api/config', query: {} }).body).slots;
+  const foreignOrigin = saveWith({ host: PANEL_HOST, origin: 'http://evil.example' });
+  report(foreignOrigin.status === 403 && foreignOrigin.body.error === 'FORBIDDEN_ORIGIN',
+    'a page on another origin cannot save a line-up', JSON.stringify(foreignOrigin));
+  report((stores.get('user-origin') ?? {}).value === undefined, 'a refused write touches no storage');
+  report(saveWith({ host: 'evil.example', origin: 'http://evil.example' }).status === 403,
+    'a request addressed to another host cannot save a line-up');
+  report(saveWith({ host: '127.0.0.1:27015', origin: 'http://127.0.0.1:27016' }).status === 403,
+    'another local port is still another origin');
+  report(saveWith({}).status === 403, 'a write with no Host header is refused');
+  report(saveWith({ host: PANEL_HOST }).status === 200,
+    'a write without Origin is accepted (curl, or an engine that omits it)');
+  report(saveWith({ host: 'localhost:27015', origin: 'http://localhost:27015' }).status === 200,
+    'the localhost panel page is accepted');
+  report(saveWith({ Host: PANEL_HOST, Origin: 'http://127.0.0.1:27015' }).status === 200,
+    'header names are matched case-insensitively');
+  const refusedConfig = httpPost(routes.get('/api/config'), '/api/config', {}, JSON.stringify({ slots: 12 }),
+    { host: PANEL_HOST, origin: 'http://evil.example' });
+  report(refusedConfig.status === 403 && JSON.parse(refusedConfig.body).error === 'FORBIDDEN_ORIGIN',
+    'a page on another origin cannot change the slot count');
+  report(JSON.parse(routes.get('/api/config')({ method: 'GET', path: '/api/config', query: {} }).body).slots === slotsBefore,
+    'a refused slot change keeps the size');
+}
 
 // P1: a saved line-up must survive a server restart (the pending flag is persisted now)
 {

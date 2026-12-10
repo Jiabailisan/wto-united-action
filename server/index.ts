@@ -22,6 +22,15 @@ interface VehicleInfo { readonly name: string; readonly rank: number; readonly u
 
 interface PlayerStorage { read<T>(): T | undefined; write(value: unknown): void }
 
+/** One HTTP request as the mod API hands it over; header names are lowercase, values may repeat. */
+interface HttpRequest {
+  readonly method: string;
+  readonly path: string;
+  readonly query: Record<string, string>;
+  readonly headers?: Readonly<Record<string, string | string[] | undefined>>;
+  readonly body?: Uint8Array | string;
+}
+
 interface ModContext {
   readonly modDir: string;
   readonly logger: { info(message: string): void; warn(message: string): void };
@@ -32,12 +41,7 @@ interface ModContext {
   };
   readonly routes: {
     readonly http: {
-      register(subPath: string, fn: (request: {
-        method: string;
-        path: string;
-        query: Record<string, string>;
-        body?: Uint8Array | string;
-      }) => { status?: number; contentType?: string; body: string | Uint8Array }): void;
+      register(subPath: string, fn: (request: HttpRequest) => { status?: number; contentType?: string; body: string | Uint8Array }): void;
     };
   };
 }
@@ -164,6 +168,7 @@ export default {
     }));
     ctx.routes.http.register('/api/config', (request) => {
       if (request.method === 'GET') return json(200, { slots: UN_SLOTS, min: 1, max: MAX_UN_SLOTS });
+      if (!fromLocalPanel(request)) return json(403, { ok: false, error: 'FORBIDDEN_ORIGIN' });
       const body = readBody(request);
       if (body === undefined) return json(400, { ok: false, error: 'BAD_JSON' });
       const wanted = (body as { slots?: unknown })?.slots;
@@ -182,6 +187,10 @@ export default {
       return json(200, { ok: true, slots: UN_SLOTS });
     });
     ctx.routes.http.register('/api/lineup', (request) => {
+      // Checked before anything else: a save from another page must not even learn who is loaded.
+      if (request.method !== 'GET' && !fromLocalPanel(request)) {
+        return json(403, { ok: false, error: 'FORBIDDEN_ORIGIN' });
+      }
       if (!known.size) return json(409, { ok: false, error: 'NO_CATALOGUE' });
       // The panel names the account it was opened for: the player whose profile the server read
       // last may be someone else (another local account entering the hangar in between).
@@ -376,6 +385,39 @@ function unitedCrews(profile: Blk): Blk[] {
 }
 
 const byCrewId = (a: Blk, b: Blk): number => Number(a.name.slice(1)) - Number(b.name.slice(1));
+
+/**
+ * Whether a request may change this mod's state: it has to come from the panel itself.
+ *
+ * The panel is served by this server (README: http://127.0.0.1:<port>/mods/<id>/panel, and the
+ * launcher opens the same address through {{LOCAL_ENDPOINT}}), so its page is a local origin and a
+ * same-origin fetch carries the Host it was served from. The stock winforms/web-ui services in
+ * WT-Offline use the same rule (apps/server/src/accounts/registration-service.ts accepts only
+ * localhost/127.0.0.1 and requires the Origin to match the Host), and the mod HTTP router already
+ * drops requests that arrive with a foreign host segment. This check is what makes the panel's
+ * write APIs unusable from any other page on this machine.
+ *
+ * A request without an Origin header is still accepted when its Host is local: curl and some
+ * embedded engines omit Origin, and such a client cannot be a web page in another tab.
+ */
+function fromLocalPanel(request: HttpRequest): boolean {
+  const host = headerValue(request.headers, 'host');
+  if (host === undefined || !/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host)) return false;
+  const origin = headerValue(request.headers, 'origin');
+  if (origin === undefined) return true;
+  return origin.toLowerCase() === 'http://' + host.toLowerCase();
+}
+
+/** One header of a request, matched case-insensitively; the first value when it repeats. */
+function headerValue(headers: HttpRequest['headers'], name: string): string | undefined {
+  if (headers === undefined || headers === null) return undefined;
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() !== name) continue;
+    const first = Array.isArray(value) ? value[0] : value;
+    return typeof first === 'string' ? first.trim() : undefined;
+  }
+  return undefined;
+}
 
 /** Parse a JSON request body; undefined means it was not valid JSON. */
 function readBody(request: { body?: Uint8Array | string }): unknown {
