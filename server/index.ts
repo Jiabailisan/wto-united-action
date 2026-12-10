@@ -373,7 +373,10 @@ function applyLineup(crews: readonly Blk[], lineup: readonly (string | null)[]):
 function crewVehicleOf(crew: Blk): string | undefined {
   const aircrafts = crew.blocks.find((block) => block.name === 'aircrafts');
   const current = aircrafts?.params.find((param) => param.name === 'current');
-  return current?.value.type === 'string' && current.value.value !== '' ? current.value.value : undefined;
+  // BlkValue.value is unknown here: only a 'string' value is a vehicle name, and the extra typeof
+  // also keeps the return type honest for a malformed profile.
+  const value = current?.value.value;
+  return current?.value.type === 'string' && typeof value === 'string' && value !== '' ? value : undefined;
 }
 
 function clearSlot(crew: Blk): void {
