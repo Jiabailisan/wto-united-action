@@ -29,6 +29,10 @@ const ATLASES = 'ui/atlases.vromfs.bin';
 const FLAG_SLOT = 'gameuiskin/flag_invisible.svg';
 const FLAG_ASSET = '#ui/gameuiskin#flag_invisible.svg';
 const PANEL_URL = 'http://{{LOCAL_ENDPOINT}}/mods/jiabailisan.united-action/panel';
+// The build every GUI patch fragment was last verified against. tools/fixtures/gui-patches.json
+// holds the fingerprints of that build's scripts, and node tools/check-gui-fixtures.mjs compares
+// the fragments with them offline (CI) or with a real client (--game). Update both together.
+const GUI_PATCH_BUILD = '2.61.0.67';
 
 const UNIT_FOLDERS = {
   aircraft: ['gamedata/flightmodels/'],
@@ -146,7 +150,7 @@ writeText(join(out, 'client/gui-patches/un-flag-icon/patch.jsonc'), JSON.stringi
   title: 'Use the United Action flag for its country tab',
   features: [],
   variants: [{
-    written_for: '2.61.0.66',
+    written_for: GUI_PATCH_BUILD,
     file: 'scripts/slotbar/slotbarwidget.nut',
     edits: [{ find: 'find.nut', replace: 'replace.nut' }],
   }],
@@ -161,7 +165,7 @@ writeText(join(out, 'client/gui-patches/flag-fallback/patch.jsonc'), JSON.string
   title: 'Seed the country flag preset so the branch always has an icon',
   features: [],
   variants: [{
-    written_for: '2.61.0.66',
+    written_for: GUI_PATCH_BUILD,
     file: 'scripts/options/countryflagspreset.nut',
     edits: [{ find: 'find.nut', replace: 'replace.nut' }],
   }],
@@ -175,7 +179,7 @@ writeText(join(out, 'client/gui-patches/panel-menu/patch.jsonc'), JSON.stringify
   title: 'Register the United Action panel button',
   features: [],
   variants: [{
-    written_for: '2.61.0.66',
+    written_for: GUI_PATCH_BUILD,
     file: 'scripts/mainmenu/topmenubuttonsconfigs.nut',
     edits: [{ find: 'find-import.nut', replace: 'replace-import.nut' }, { find: 'find-entry.nut', replace: 'replace-entry.nut' }],
   }],
@@ -201,7 +205,7 @@ writeText(join(out, 'client/gui-patches/un-crew-assign/patch.jsonc'), JSON.strin
   title: 'Let any owned vehicle join a United Action crew',
   features: [],
   variants: [{
-    written_for: '2.61.0.66',
+    written_for: GUI_PATCH_BUILD,
     file: 'scripts/unit/unit.nut',
     edits: [{ find: 'find.nut', replace: 'replace.nut' }],
   }],
@@ -225,7 +229,7 @@ writeText(join(out, 'client/gui-patches/un-preset-guard/patch.jsonc'), JSON.stri
   title: 'Do not abort the preset save for the United Action branch',
   features: [],
   variants: [{
-    written_for: '2.61.0.66',
+    written_for: GUI_PATCH_BUILD,
     file: 'scripts/slotbar/slotbarpresets.nut',
     edits: [{ find: 'find-empty.nut', replace: 'replace-empty.nut' }, { find: 'find-assert.nut', replace: 'replace-assert.nut' }],
   }],
@@ -254,7 +258,7 @@ writeText(join(out, 'client/gui-patches/panel-menu-sections/patch.jsonc'), JSON.
   title: 'List the panel button in the help menu',
   features: [],
   variants: [{
-    written_for: '2.61.0.66',
+    written_for: GUI_PATCH_BUILD,
     file: 'scripts/mainmenu/topmenusectionsconfigs.nut',
     edits: [{ find: 'find.nut', replace: 'replace.nut' }],
   }],
