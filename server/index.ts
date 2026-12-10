@@ -7,7 +7,7 @@
  */
 import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { branchOfClass } from '../shared/vehicle-classes.mjs';
+import { BRANCH_ORDER, branchOfClass } from '../shared/vehicle-classes.mjs';
 
 /** Default line-up size; united-action.config.json can raise it (1..MAX_UN_SLOTS). */
 const DEFAULT_UN_SLOTS = 10;
@@ -73,6 +73,12 @@ export default {
     let datasetsView: DatasetsView | undefined;
     let catalogue: VehicleInfo[] = [];
     let known = new Set<string>();
+    // The part of the catalogue this branch can hold: only the units that belong to one of the
+    // five pages in BRANCH_ORDER. Everything else (the client's exp_human / exp_transport, whose
+    // firearms / transport pages exist only when another mod adds them) is 'other' and has no slot
+    // in a country_un crew, so the panel must not offer it and a save must not accept it.
+    let selectable: VehicleInfo[] = [];
+    let selectableNames = new Set<string>();
     // The dataset array the catalogue was built from, plus its length: another mod replacing the
     // catalogue (datasets.set) or adding to it (datasets.vehicles.push) changes one of the two.
     let catalogueSource: readonly unknown[] | undefined;
@@ -112,6 +118,8 @@ export default {
       catalogueSourceLength = source.length;
       catalogue = normaliseCatalogue(source);
       known = new Set(catalogue.map((vehicle) => vehicle.name));
+      selectable = catalogue.filter((vehicle) => BRANCH_ORDER.includes(vehicle.branch));
+      selectableNames = new Set(selectable.map((vehicle) => vehicle.name));
     };
 
     ctx.hooks.onDatasetsLoaded((datasets) => {
@@ -135,7 +143,9 @@ export default {
       ownedByUser.set(userId, hangar);
 
       // A slot may never hold a vehicle this player does not own: the client reacts badly when one
-      // appears the moment it is unlocked.
+      // appears the moment it is unlocked. The check is against the whole catalogue, not against
+      // the five branch pages: a unit another mod's page put into this crew is a real vehicle and
+      // is left alone here, while a save from the panel still cannot put one in.
       for (const crew of crews) {
         const vehicle = crewVehicleOf(crew);
         if (vehicle && (!hangar.has(vehicle) || !known.has(vehicle))) clearSlot(crew);
@@ -146,7 +156,7 @@ export default {
       if (pending) {
         // The panel just saved: push its line-up into the crews. Ownership is re-checked here
         // because the player may have lost a vehicle between saving and this refresh.
-        const checked = trimHoles(stored.map((name) => (name && hangar.has(name) && known.has(name) ? name : null)));
+        const checked = trimHoles(stored.map((name) => (name && hangar.has(name) && selectableNames.has(name) ? name : null)));
         applyLineup(crews, checked);
         lineups.set(userId, checked);
         storageOf(userId).write({ vehicles: checked, pending: false });
@@ -194,7 +204,7 @@ export default {
         slots: UN_SLOTS,
         player,
         ready: player !== null && ownedByUser.has(player) && known.size > 0,
-        vehicles: catalogue.map((vehicle) => ({ ...vehicle, owned: hangar.has(vehicle.name) })),
+        vehicles: selectable.map((vehicle) => ({ ...vehicle, owned: hangar.has(vehicle.name) })),
       });
     });
     ctx.routes.http.register('/api/session', () => json(200, {
@@ -243,9 +253,10 @@ export default {
       if (!Array.isArray(list)) return json(400, { ok: false, error: 'BAD_REQUEST' });
       const hangar = owned(player);
       // null keeps a slot empty: the panel sends it so a vehicle above never shifts down a crew.
+      // A unit the branch has no page for is dropped the same way an unknown name is.
       const accepted: (string | null)[] = list
         .slice(0, UN_SLOTS)
-        .map((name) => (typeof name === 'string' && name !== '' && known.has(name) && hangar.has(name) ? name : null));
+        .map((name) => (typeof name === 'string' && name !== '' && selectableNames.has(name) && hangar.has(name) ? name : null));
       lineups.set(player, accepted);
       ctx.storage.forPlayer(player).write({ vehicles: accepted, pending: true });
       return json(200, { ok: true, player, vehicles: accepted });

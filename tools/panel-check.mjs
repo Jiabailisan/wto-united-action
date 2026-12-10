@@ -313,6 +313,22 @@ check('the account picker holds account ids as text values', picker.children.len
   JSON.stringify(picker.children.map((c) => [c.value, c.textContent])));
 check('the account picker builds no markup string', picker.innerHTML === '', picker.innerHTML);
 
+// scenario 14: a unit the branch has no page for is not offered, even under "all branches"
+boot({
+  session: { player: 'A', players: ['A'] },
+  vehicles: { ready: true, slots: 10, vehicles: [
+    { name: 'us_m2a4', rank: 1, unitClass: 'exp_tank', country: 'country_usa', owned: true, branch: 'army' },
+    { name: 'us_rifleman', rank: 1, unitClass: 'exp_human', country: 'country_usa', owned: true, branch: 'other' },
+  ] },
+  names: { us_m2a4: { zh: 'M2A4', en: 'M2A4' }, us_rifleman: { zh: '步枪兵', en: 'Rifleman' } },
+  lineup: { vehicles: [] },
+});
+await tick();
+check('a unit without a branch page is never listed', document.getElementById('grid').innerHTML.indexOf('us_rifleman') < 0,
+  document.getElementById('grid').innerHTML.slice(0, 200));
+check('the counter only counts branch units', document.getElementById('count').textContent.indexOf('1 / 1') >= 0,
+  document.getElementById('count').textContent);
+
 if (failures > 0) {
   console.log('\n' + failures + ' panel check(s) failed');
   process.exit(1);

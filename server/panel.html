@@ -109,6 +109,9 @@ var I18N = {
 };
 var lang = localStorage.getItem('ua-lang') || ((navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en');
 var all = [], names = {}, countries = {}, chosen = [], branch = 'all', filtered = [], shown = 0, PAGE = 300;
+// The pages this branch has (shared/vehicle-classes.mjs BRANCH_ORDER). A unit outside them has no
+// slot in a country_un crew, so it is never offered even if the catalogue still carries it.
+var UN_BRANCHES = ['army', 'aviation', 'helicopters', 'ships', 'boats'];
 var player = localStorage.getItem('ua-player') || null;
 var players = [], revision = 0, dirty = false, requestSeq = 0, saveSeq = 0;
 // Incremented whenever `chosen` changes (edit, load, save, account switch): a read that started
@@ -305,6 +308,7 @@ function render() {
   var country = $('country').value;
   var rank = Number($('rank').value);
   filtered = all.filter(function (v) {
+    if (UN_BRANCHES.indexOf(v.branch) < 0) return false;
     if (branch !== 'all' && v.branch !== branch) return false;
     if (country !== 'all' && v.country !== country) return false;
     if (rank && v.rank !== rank) return false;

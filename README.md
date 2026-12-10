@@ -89,5 +89,7 @@ wto-united-action/
   The queue is written when the server reads a profile: re-enter the hangar after saving, in-battle edits apply on the next profile read.
 - `country_un` 不在对局模式国家列表内，AI 不会使用该系（玩家侧不受影响）。
   `country_un` is not in any game mode's country list, so AI never uses it (players are unaffected).
+- 面板只列出本系五个页面（陆军 / 空军 / 直升机 / 海军 / 近岸）内的载具：没有对应页面的车种（如步兵、运输车）不会出现在列表中，也不会被写入队列，即使其他模组为它们新增了页面。
+  The panel only lists units from the branch's five pages (Ground / Aviation / Helicopters / Bluewater / Coastal): a class with no page here (infantry, transport) is never listed and never written into the line-up, even when another mod adds such a page.
 - 客户端更新若改动 `flag_invisible.svg` 位置，重跑 `generate.mjs` 即可。
   If a client update moves `flag_invisible.svg`, re-run `generate.mjs`.

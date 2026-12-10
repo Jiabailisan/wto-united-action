@@ -445,6 +445,36 @@ report(JSON.parse(lineupRoute({ method: 'GET', path: '/api/lineup', query: { pla
   report(JSON.parse(lineupRoute({ method: 'GET', path: '/api/lineup', query: { player: 'user-legacy' } }).body).vehicles[1] === 'us_m2a4', 'panel index matches the client slot order');
 }
 
+// units the branch has no page for are never offered and never written
+{
+  const originalCatalogue = datasetStore.get('vehicle-catalogue');
+  datasetStore.set('vehicle-catalogue', [
+    { name: 'us_m2a4', rank: 1, unitClass: 'exp_tank', country: 'country_usa' },
+    { name: 'us_rifleman', rank: 1, unitClass: 'exp_human', country: 'country_usa' },
+    { name: 'us_truck', rank: 1, unitClass: 'exp_transport', country: 'country_usa' },
+  ]);
+  const infantry = profileOf(['us_m2a4', 'us_rifleman', 'us_truck']);
+  refreshHook(infantry, 'user-infantry');
+  const offered = JSON.parse(routes.get('/api/vehicles')({ method: 'GET', path: '/api/vehicles', query: {} }).body).vehicles;
+  report(!offered.some((v) => v.name === 'us_rifleman') && !offered.some((v) => v.name === 'us_truck'),
+    'units without a branch page are not offered in the panel', offered.map((v) => v.name).join(','));
+  report(offered.some((v) => v.name === 'us_m2a4'), 'branch units are still offered');
+  const saved = post(['us_rifleman', 'us_m2a4']);
+  report(saved.vehicles.length === 2 && saved.vehicles[0] === null && saved.vehicles[1] === 'us_m2a4',
+    'a save cannot put a unit without a branch page into a slot', JSON.stringify(saved.vehicles));
+  refreshHook(infantry, 'user-infantry');
+  const infantryCrews = infantry.blocks.find((b) => b.name === 'crews').blocks;
+  report(slotVehicleIn(infantryCrews[0]) === '' && slotVehicleIn(infantryCrews[1]) === 'us_m2a4',
+    'the refused unit never reaches a crew');
+  // A unit the game itself (or another mod's page) already placed is a real vehicle: it is kept,
+  // so this rule never destroys a slot somebody else set up.
+  setCrew(infantryCrews[5], 'us_rifleman');
+  refreshHook(infantry, 'user-infantry');
+  report(slotVehicleIn(infantryCrews[5]) === 'us_rifleman', 'a unit already in a crew is left alone');
+  datasetStore.set('vehicle-catalogue', originalCatalogue);
+  routes.get('/api/vehicles')({ method: 'GET', path: '/api/vehicles', query: {} });
+}
+
 // a catalogue another mod replaces after our snapshot must not be treated as unknown
 {
   const originalCatalogue = datasetStore.get('vehicle-catalogue');
