@@ -277,6 +277,34 @@ await tick();
 const slotEls = document.getElementById('slots').children;
 check('a hole keeps its slot', slotEls[0].className.indexOf('filled') < 0 && slotEls[1].className.indexOf('filled') >= 0, slotEls[0].className + ' | ' + slotEls[1].className);
 
+// scenario 13: catalogue text and account ids reach the DOM as text, never as markup.
+// The translated name comes from lang CSVs (other mods' lang packs feed the same file), and an
+// account id is a folder name, so both may contain <, & or a quote.
+const evilName = 'us_<b>"x"&evil';
+const evilLabel = '<img src=x onerror=alert(1)>';
+boot({
+  session: { player: 'A', players: ['A'] },
+  vehicles: { ready: true, slots: 10, vehicles: [{ name: evilName, rank: 1, unitClass: 'exp_tank', country: 'country_usa', owned: true, branch: 'army' }] },
+  names: { [evilName]: { zh: evilLabel, en: evilLabel } },
+  countries: { country_usa: { zh: '<i>USA</i>', en: '<i>USA</i>' } },
+  lineup: { vehicles: [evilName] },
+});
+await tick();
+const gridHtml = document.getElementById('grid').innerHTML;
+check('a card renders the translated name as text', gridHtml.indexOf('<img src=x') < 0 && gridHtml.indexOf('&lt;img src=x') >= 0, gridHtml.slice(0, 200));
+check('a card keeps the escaped vehicle id in its attribute', gridHtml.indexOf('data-n="us_&lt;b&gt;&quot;x&quot;&amp;evil"') >= 0, gridHtml.slice(0, 200));
+const stripHtml = document.getElementById('slots').children[0].innerHTML;
+check('the slot strip renders the translated name as text', stripHtml.indexOf('<img src=x') < 0 && stripHtml.indexOf('&lt;img src=x') >= 0, stripHtml);
+
+const evilAccount = 'B<img src=x onerror=alert(1)>';
+boot({ session: { player: null, players: ['A', evilAccount] } });
+await tick();
+const picker = document.getElementById('accountSel');
+check('the account picker holds account ids as text values', picker.children.length === 3
+  && picker.children[2].textContent === evilAccount && picker.children[2].value === evilAccount,
+  JSON.stringify(picker.children.map((c) => [c.value, c.textContent])));
+check('the account picker builds no markup string', picker.innerHTML === '', picker.innerHTML);
+
 if (failures > 0) {
   console.log('\n' + failures + ' panel check(s) failed');
   process.exit(1);

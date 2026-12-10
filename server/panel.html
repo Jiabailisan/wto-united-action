@@ -129,6 +129,17 @@ function vehicleLabel(v) { return pick(names[v.name], v.name); }
 function countryLabel(id) { return pick(countries[id], String(id || '').replace('country_', '')); }
 function withPlayer(path) { return API + path + (player ? '?player=' + encodeURIComponent(player) : ''); }
 
+/**
+ * Anything read from the vehicle catalogue, the name map or the account list goes into HTML as
+ * text: a translated name may contain <, & or a quote, and an account id is a folder name from
+ * the player's save folder. Escaping keeps every card identical and makes such a value inert.
+ */
+function esc(value) {
+  return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (ch) {
+    return ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;';
+  });
+}
+
 var slotEls = [];
 
 /** Rebuild the slot strip for n slots; the count comes from the server config. */
@@ -195,16 +206,23 @@ function applyStaticText() {
 
 function renderAccountPicker() {
   var sel = $('accountSel');
+  sel.innerHTML = '';
   if (players.length > 1) {
     sel.hidden = false;
-    var options = ['<option value="">' + t('chooseAccount') + '</option>'];
+    // Built as option elements, so an account id is always a text value and never markup.
+    var placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = t('chooseAccount');
+    sel.appendChild(placeholder);
     for (var i = 0; i < players.length; i++) {
-      options.push('<option value="' + players[i] + '"' + (players[i] === player ? ' selected' : '') + '>' + players[i] + '</option>');
+      var option = document.createElement('option');
+      option.value = players[i];
+      option.textContent = players[i];
+      if (players[i] === player) option.selected = true;
+      sel.appendChild(option);
     }
-    sel.innerHTML = options.join('');
   } else {
     sel.hidden = true;
-    sel.innerHTML = '';
   }
 }
 
@@ -219,8 +237,10 @@ function rebuildSelects() {
     if (all[i].rank > 0) seenRank[all[i].rank] = true;
   }
   for (var r = 1; r <= 9; r++) if (seenRank[r]) { var ro = document.createElement('option'); ro.value = String(r); ro.textContent = 'R' + r; rankSel.appendChild(ro); }
-  countrySel.value = keepC && countrySel.querySelector('option[value="' + keepC + '"]') ? keepC : 'all';
-  rankSel.value = keepR && rankSel.querySelector('option[value="' + keepR + '"]') ? keepR : '0';
+  // Checked against the options built above instead of a selector: a country id or rank never
+  // has to be quoted into a selector string, with the same "keep it only while it still exists".
+  countrySel.value = keepC && seenCountry[keepC] ? keepC : 'all';
+  rankSel.value = keepR && (keepR === '0' || seenRank[Number(keepR)]) ? keepR : '0';
 }
 
 function renderSlots() {
@@ -229,7 +249,7 @@ function renderSlots() {
     for (var k = 0; k < all.length; k++) if (all[k].name === chosen[i]) { v = all[k]; break; }
     el.className = 'slot' + (v ? ' filled' : '');
     el.innerHTML = v
-      ? '<img src="' + icon(v.name) + '" onerror="this.style.display=\'none\'"><span>' + vehicleLabel(v) + '</span>'
+      ? '<img src="' + esc(icon(v.name)) + '" onerror="this.style.display=\'none\'"><span>' + esc(vehicleLabel(v)) + '</span>'
       : '<span>' + (i + 1) + '</span>';
   });
 }
@@ -237,12 +257,12 @@ function renderSlots() {
 function cardHtml(v) {
   var idx = chosen.indexOf(v.name);
   var badge = idx >= 0 ? '<span class="badge">' + (idx + 1) + '</span>' : '';
-  var tag = !v.owned ? '<span class="tag">' + t('unowned') + '</span>' : '';
-  return '<div class="card' + (idx >= 0 ? ' sel' : '') + (v.owned ? '' : ' locked') + '" data-n="' + v.name + '" data-owned="' + (v.owned ? '1' : '0') + '">'
+  var tag = !v.owned ? '<span class="tag">' + esc(t('unowned')) + '</span>' : '';
+  return '<div class="card' + (idx >= 0 ? ' sel' : '') + (v.owned ? '' : ' locked') + '" data-n="' + esc(v.name) + '" data-owned="' + (v.owned ? '1' : '0') + '">'
     + badge + tag
-    + '<img loading="lazy" src="' + icon(v.name) + '" onerror="this.style.visibility=\'hidden\'">'
-    + '<div class="n">' + vehicleLabel(v) + '</div>'
-    + '<div class="m"><span>R' + v.rank + ' · ' + countryLabel(v.country) + '</span><span>' + String(v.unitClass).replace('exp_', '') + '</span></div></div>';
+    + '<img loading="lazy" src="' + esc(icon(v.name)) + '" onerror="this.style.visibility=\'hidden\'">'
+    + '<div class="n">' + esc(vehicleLabel(v)) + '</div>'
+    + '<div class="m"><span>R' + esc(v.rank) + ' · ' + esc(countryLabel(v.country)) + '</span><span>' + esc(String(v.unitClass).replace('exp_', '')) + '</span></div></div>';
 }
 
 function renderMore() {
