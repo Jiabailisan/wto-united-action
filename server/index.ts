@@ -22,6 +22,17 @@ interface VehicleInfo { readonly name: string; readonly rank: number; readonly u
 
 interface PlayerStorage { read<T>(): T | undefined; write(value: unknown): void }
 
+/**
+ * The static datasets a server mod sees before the domain catalogues are built. `get`/`set` are
+ * the documented escape hatch and read/write the one map the server keeps, so a later `get` sees
+ * a dataset that another mod replaced through `set`.
+ */
+interface DatasetsView {
+  readonly vehicles: readonly unknown[];
+  get?(datasetId: string): unknown;
+  set?(datasetId: string, value: unknown): void;
+}
+
 /** One HTTP request as the mod API hands it over; header names are lowercase, values may repeat. */
 interface HttpRequest {
   readonly method: string;
@@ -36,7 +47,9 @@ interface ModContext {
   readonly logger: { info(message: string): void; warn(message: string): void };
   readonly storage: { forPlayer(userId: string): PlayerStorage };
   readonly hooks: {
-    onDatasetsLoaded(fn: (datasets: { readonly vehicles: readonly VehicleInfo[] }) => void): void;
+    onDatasetsLoaded(fn: (datasets: DatasetsView) => void): void;
+    /** Runs after every mod's dataset edits, before the port opens; absent on older runtimes. */
+    onCataloguesReady?(fn: () => void): void;
     readonly profile: { onRefresh(fn: (profile: Blk, userId: string) => void): void };
   };
   readonly routes: {
@@ -54,11 +67,16 @@ export default {
       UN_SLOTS = Math.min(MAX_UN_SLOTS, Math.max(1, Math.trunc(configured)));
       ctx.logger.info('united-action: line-up slots = ' + UN_SLOTS);
     }
-    const known = new Set<string>();
     const ownedByUser = new Map<string, Set<string>>();
     const lineups = new Map<string, (string | null)[]>();
-    let catalogue: VehicleInfo[] = [];
     let activeUserId: string | null = null;
+    let datasetsView: DatasetsView | undefined;
+    let catalogue: VehicleInfo[] = [];
+    let known = new Set<string>();
+    // The dataset array the catalogue was built from, plus its length: another mod replacing the
+    // catalogue (datasets.set) or adding to it (datasets.vehicles.push) changes one of the two.
+    let catalogueSource: readonly unknown[] | undefined;
+    let catalogueSourceLength = -1;
     const labels = readJson<Record<string, { zh?: string; en?: string }>>(ctx, 'assets/names.json') ?? {};
     const panelHtml = readText(ctx, 'server/panel.html') ?? '<!doctype html><meta charset="utf-8"><h1>panel.html missing</h1>';
 
@@ -79,22 +97,38 @@ export default {
     };
     const storageOf = (userId: string) => ctx.storage.forPlayer(userId);
 
+    /**
+     * Rebuild the catalogue from the dataset as it is now.
+     *
+     * onDatasetsLoaded is a one-time snapshot, but `datasets.set('vehicle-catalogue', ...)` is the
+     * documented way for another mod to replace the whole list. Validating against the stale copy
+     * would then treat its vehicles as unknown and clear crew slots that are perfectly legal, so
+     * every use re-reads the live dataset and only rebuilds when the array or its length changed.
+     */
+    const syncCatalogue = (): void => {
+      const source = readVehicleDataset(datasetsView);
+      if (source === catalogueSource && source.length === catalogueSourceLength) return;
+      catalogueSource = source;
+      catalogueSourceLength = source.length;
+      catalogue = normaliseCatalogue(source);
+      known = new Set(catalogue.map((vehicle) => vehicle.name));
+    };
+
     ctx.hooks.onDatasetsLoaded((datasets) => {
-      catalogue = datasets.vehicles
-        .filter((vehicle) => typeof vehicle.name === 'string' && vehicle.name !== '')
-        .map((vehicle) => ({
-          name: vehicle.name,
-          rank: vehicle.rank ?? 0,
-          unitClass: vehicle.unitClass ?? '',
-          country: vehicle.country ?? '',
-          branch: branchOfClass(vehicle.unitClass ?? ''),
-        }));
-      for (const vehicle of catalogue) known.add(vehicle.name);
+      datasetsView = datasets;
+      syncCatalogue();
+      ctx.logger.info('united-action: ' + catalogue.length + ' vehicles available');
+    });
+    // Runs after every mod's dataset edits, so a catalogue replaced in another mod's own
+    // onDatasetsLoaded is already the one we hold before the port opens.
+    ctx.hooks.onCataloguesReady?.(() => {
+      syncCatalogue();
       ctx.logger.info('united-action: ' + catalogue.length + ' vehicles available');
     });
 
     ctx.hooks.profile.onRefresh((profile, userId) => {
       activeUserId = userId;
+      syncCatalogue();
       trimCrewSlots(profile, UN_SLOTS);
       const crews = ensureCrewSlots(profile, UN_SLOTS);
       const hangar = new Set((findBlock(profile, 'hangar')?.blocks ?? []).map((block) => block.name));
@@ -151,6 +185,7 @@ export default {
       return { status: 404, contentType: 'text/plain; charset=utf-8', body: 'no icon' };
     });
     ctx.routes.http.register('/api/vehicles', (request) => {
+      syncCatalogue();
       // Must use the same account as /api/lineup: a panel bound to A must not see B's hangar.
       const requested = request.query.player ?? '';
       const player = requested !== '' ? requested : activeUserId;
@@ -187,6 +222,7 @@ export default {
       return json(200, { ok: true, slots: UN_SLOTS });
     });
     ctx.routes.http.register('/api/lineup', (request) => {
+      syncCatalogue();
       // Checked before anything else: a save from another page must not even learn who is loaded.
       if (request.method !== 'GET' && !fromLocalPanel(request)) {
         return json(403, { ok: false, error: 'FORBIDDEN_ORIGIN' });
@@ -214,13 +250,16 @@ export default {
       ctx.storage.forPlayer(player).write({ vehicles: accepted, pending: true });
       return json(200, { ok: true, player, vehicles: accepted });
     });
-    ctx.routes.http.register('/status', () => json(200, {
-      slots: UN_SLOTS,
-      player: activeUserId,
-      lineup: activeUserId ? lineupOf(activeUserId) : [],
-      catalogue: catalogue.length,
-      owned: activeUserId ? owned(activeUserId).size : 0,
-    }));
+    ctx.routes.http.register('/status', () => {
+      syncCatalogue();
+      return json(200, {
+        slots: UN_SLOTS,
+        player: activeUserId,
+        lineup: activeUserId ? lineupOf(activeUserId) : [],
+        catalogue: catalogue.length,
+        owned: activeUserId ? owned(activeUserId).size : 0,
+      });
+    });
   },
 };
 
@@ -286,6 +325,37 @@ function readJson<T>(ctx: ModContext, relative: string): T | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The vehicle catalogue the server holds right now: the live dataset, else the hook's own view. */
+function readVehicleDataset(view: DatasetsView | undefined): readonly unknown[] {
+  const live = view?.get?.('vehicle-catalogue');
+  if (Array.isArray(live)) return live;
+  const fallback = view?.vehicles;
+  return Array.isArray(fallback) ? fallback : [];
+}
+
+/**
+ * The catalogue entries this mod can use, in the shape the panel needs. Entries without a name, or
+ * with fields of an unexpected type, are dropped instead of being coerced: a half-read entry would
+ * show up as a nameless card.
+ */
+function normaliseCatalogue(source: readonly unknown[]): VehicleInfo[] {
+  const vehicles: VehicleInfo[] = [];
+  for (const entry of source) {
+    if (entry === null || typeof entry !== 'object') continue;
+    const vehicle = entry as { readonly name?: unknown; readonly rank?: unknown; readonly unitClass?: unknown; readonly country?: unknown };
+    if (typeof vehicle.name !== 'string' || vehicle.name === '') continue;
+    const unitClass = typeof vehicle.unitClass === 'string' ? vehicle.unitClass : '';
+    vehicles.push({
+      name: vehicle.name,
+      rank: typeof vehicle.rank === 'number' ? vehicle.rank : 0,
+      unitClass,
+      country: typeof vehicle.country === 'string' ? vehicle.country : '',
+      branch: branchOfClass(unitClass),
+    });
+  }
+  return vehicles;
 }
 
 function findBlock(root: Blk, name: string): Blk | undefined {

@@ -101,7 +101,7 @@ process.on('exit', restoreConfig);
 const server = await import(pathToFileURL(join(modDir, 'server/index.ts')).href);
 const stores = new Map();
 const routes = new Map();
-let datasetsHook, refreshHook;
+let datasetsHook, cataloguesHook, refreshHook;
 server.default.setup({
   modDir,
   logger: { info() {}, warn() {} },
@@ -114,6 +114,7 @@ server.default.setup({
   },
   hooks: {
     onDatasetsLoaded(fn) { datasetsHook = fn; },
+    onCataloguesReady(fn) { cataloguesHook = fn; },
     profile: { onRefresh(fn) { refreshHook = fn; } },
   },
   routes: { http: { register(path, fn) { routes.set(path, fn); } } },
@@ -125,11 +126,21 @@ const profileOf = (owned) => ({
   params: [],
   blocks: [{ name: 'hangar', params: [], blocks: owned.map((name) => ({ name, params: [], blocks: [] })) }],
 });
-datasetsHook({ vehicles: [
+// The same shape the server hands to every mod: one live map behind get()/set(), which is what
+// another mod's datasets.set('vehicle-catalogue', ...) goes through.
+const datasetStore = new Map();
+const datasetView = () => ({
+  get vehicles() { return datasetStore.get('vehicle-catalogue') ?? []; },
+  get: (id) => datasetStore.get(id),
+  set: (id, value) => { datasetStore.set(id, value); },
+});
+datasetStore.set('vehicle-catalogue', [
   { name: 'us_m2a4', rank: 1, unitClass: 'exp_tank', country: 'country_usa' },
   { name: 'us_f2a', rank: 1, unitClass: 'exp_fighter', country: 'country_usa' },
   { name: 'jp_type_11', rank: 2, unitClass: 'exp_naval_ferry_barge', country: 'country_japan' },
-] });
+]);
+datasetsHook(datasetView());
+cataloguesHook();
 
 const lineupRoute = routes.get('/api/lineup');
 // The panel's own fetch: served from the local server, so the request carries that Host and the
@@ -432,6 +443,29 @@ report(JSON.parse(lineupRoute({ method: 'GET', path: '/api/lineup', query: { pla
   const sorted = ids.every((v, i) => i === 0 || ids[i - 1] < v);
   report(sorted && list[0] === 'c1', 'restored crew lands in id order', list.join(','));
   report(JSON.parse(lineupRoute({ method: 'GET', path: '/api/lineup', query: { player: 'user-legacy' } }).body).vehicles[1] === 'us_m2a4', 'panel index matches the client slot order');
+}
+
+// a catalogue another mod replaces after our snapshot must not be treated as unknown
+{
+  const originalCatalogue = datasetStore.get('vehicle-catalogue');
+  datasetStore.set('vehicle-catalogue', [
+    { name: 'us_m2a4', rank: 1, unitClass: 'exp_tank', country: 'country_usa' },
+    { name: 'us_new_tank', rank: 2, unitClass: 'exp_heavy_tank', country: 'country_usa' },
+  ]);
+  const replaced = profileOf(['us_new_tank']);
+  refreshHook(replaced, 'user-replaced');
+  const replacedCrews = replaced.blocks.find((b) => b.name === 'crews').blocks;
+  setCrew(replacedCrews[0], 'us_new_tank');
+  refreshHook(replaced, 'user-replaced');
+  report(slotVehicleIn(replacedCrews[0]) === 'us_new_tank', 'a vehicle from a replaced catalogue keeps its slot');
+  const listedAfterReplace = JSON.parse(routes.get('/api/vehicles')({ method: 'GET', path: '/api/vehicles', query: {} }).body);
+  report(listedAfterReplace.vehicles.some((v) => v.name === 'us_new_tank'), 'the panel follows a replaced catalogue');
+  // an in-place append (what datasets.vehicles.push() does) has to be picked up too
+  datasetStore.get('vehicle-catalogue').push({ name: 'us_late_tank', rank: 1, unitClass: 'exp_tank', country: 'country_usa' });
+  const listedAfterPush = JSON.parse(routes.get('/api/vehicles')({ method: 'GET', path: '/api/vehicles', query: {} }).body);
+  report(listedAfterPush.vehicles.some((v) => v.name === 'us_late_tank'), 'the panel follows a catalogue that grew in place');
+  datasetStore.set('vehicle-catalogue', originalCatalogue);
+  routes.get('/api/vehicles')({ method: 'GET', path: '/api/vehicles', query: {} });
 }
 
 if (problems.length > 0) {
