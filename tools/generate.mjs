@@ -127,7 +127,7 @@ for (const vehicle of vehicles) stats.branches[vehicle.branch] = (stats.branches
 
 if (args.dryRun) { console.log(JSON.stringify(stats, null, 2)); process.exit(0); }
 
-writeText(join(out, 'client/packs', CHAR, 'config/shop.blk.patch.blk'), shopPatch(treeVehicles));
+writeText(join(out, 'client/packs', CHAR, 'config/shop.blk.patch.blk'), shopPatch(treeVehicles) + infantryShopPatch());
 writeText(join(out, 'client/packs', CHAR, 'config/rank.blk.patch.blk'), rankPatch());
 writeText(join(out, 'client/packs', ACES, 'config/gui.blk.patch.blk'), guiFlagPatch());
 writeText(join(out, 'client/packs', LANG, 'lang/_common_languages.csv.patch.csv'), countryCsvPatch());
@@ -335,6 +335,38 @@ writeText(join(out, 'assets', 'countries.json'), JSON.stringify(countries));
 console.log(JSON.stringify(stats, null, 2));
 
 // ------------------------------------------------------------------ helpers
+
+/**
+ * Infantry: the client ships 49 human units with economy entries but no shop node, so they never
+ * appear in a tree. Add a 'firearms' branch (the armyId of the HUMAN unit type) to the two
+ * nations that have them.
+ */
+function infantryShopPatch() {
+  const param = (block, name) => block.params.find((entry) => entry.name === name)?.value.value;
+  const humans = wpcost.blocks
+    .filter((block) => param(block, 'unitClass') === 'exp_human')
+    .map((block) => ({ id: block.name, country: param(block, 'country'), rank: param(block, 'rank') ?? 1 }))
+    .filter((unit) => unit.country === 'country_usa' || unit.country === 'country_ussr');
+  if (humans.length === 0) return '';
+  const lines = ['// Infantry: a firearms branch on the nation that owns the unit.'];
+  for (const country of ['country_usa', 'country_ussr']) {
+    const list = humans.filter((unit) => unit.country === country);
+    if (!list.length) continue;
+    lines.push('"@override:' + country + '" {');
+    lines.push('  firearms {');
+    lines.push('    range {');
+    for (const unit of list) {
+      lines.push('      ' + unit.id + ' {');
+      lines.push('        rank:i = ' + unit.rank);
+      lines.push('        reqAir:t = ""');
+      lines.push('      }');
+    }
+    lines.push('    }');
+    lines.push('  }');
+    lines.push('}');
+  }
+  return lines.join('\n') + '\n';
+}
 
 function rankPatch() {
   const lines = [
