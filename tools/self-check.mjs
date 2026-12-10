@@ -162,8 +162,10 @@ datasetStore.set('vehicle-catalogue', [
   { name: 'us_f2a', rank: 1, unitClass: 'exp_fighter', country: 'country_usa' },
   { name: 'jp_type_11', rank: 2, unitClass: 'exp_naval_ferry_barge', country: 'country_japan' },
 ]);
+report(typeof datasetsHook === 'function', 'datasets hook registered');
+report(typeof cataloguesHook === 'function', 'catalogues-ready hook registered');
 datasetsHook(datasetView());
-cataloguesHook();
+cataloguesHook?.();
 
 const lineupRoute = routes.get('/api/lineup');
 // The panel's own fetch: served from the local server, so the request carries that Host and the
