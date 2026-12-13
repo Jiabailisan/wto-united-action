@@ -45,7 +45,10 @@ interface HttpRequest {
 interface ModContext {
   readonly modDir: string;
   readonly logger: { info(message: string): void; warn(message: string): void };
-  readonly storage: { forPlayer(userId: string): PlayerStorage };
+  readonly storage: {
+    forPlayer(userId: string): PlayerStorage;
+    shared?(): PlayerStorage;
+  };
   readonly hooks: {
     onDatasetsLoaded(fn: (datasets: DatasetsView) => void): void;
     /** Runs after every mod's dataset edits, before the port opens; absent on older runtimes. */
@@ -62,7 +65,9 @@ interface ModContext {
 export default {
   setup(ctx: ModContext) {
     let UN_SLOTS = DEFAULT_UN_SLOTS;
-    const configured = readJson<{ slots?: unknown }>(ctx, CONFIG_FILE)?.slots;
+    const sharedStore = ctx.storage.shared?.();
+    const configured = sharedStore?.read<{ slots?: unknown }>()?.slots
+      ?? readJson<{ slots?: unknown }>(ctx, CONFIG_FILE)?.slots;
     if (typeof configured === 'number' && Number.isFinite(configured)) {
       UN_SLOTS = Math.min(MAX_UN_SLOTS, Math.max(1, Math.trunc(configured)));
       ctx.logger.info('united-action: line-up slots = ' + UN_SLOTS);
@@ -111,9 +116,9 @@ export default {
      * would then treat its vehicles as unknown and clear crew slots that are perfectly legal, so
      * every use re-reads the live dataset and only rebuilds when the array or its length changed.
      */
-    const syncCatalogue = (): void => {
+    const syncCatalogue = (force = false): void => {
       const source = readVehicleDataset(datasetsView);
-      if (source === catalogueSource && source.length === catalogueSourceLength) return;
+      if (!force && source === catalogueSource && source.length === catalogueSourceLength) return;
       catalogueSource = source;
       catalogueSourceLength = source.length;
       catalogue = normaliseCatalogue(source);
@@ -127,10 +132,10 @@ export default {
       syncCatalogue();
       ctx.logger.info('united-action: ' + catalogue.length + ' vehicles available');
     });
-    // Runs after every mod's dataset edits, so a catalogue replaced in another mod's own
-    // onDatasetsLoaded is already the one we hold before the port opens.
+    // Runs after every mod's dataset edits, so a catalogue replaced or mutated in place by another
+    // mod's onDatasetsLoaded is rebuilt before the port opens.
     ctx.hooks.onCataloguesReady?.(() => {
-      syncCatalogue();
+      syncCatalogue(true);
       ctx.logger.info('united-action: ' + catalogue.length + ' vehicles available');
     });
 
@@ -142,13 +147,17 @@ export default {
       const hangar = new Set((findBlock(profile, 'hangar')?.blocks ?? []).map((block) => block.name));
       ownedByUser.set(userId, hangar);
 
-      // A slot may never hold a vehicle this player does not own: the client reacts badly when one
-      // appears the moment it is unlocked. The check is against the whole catalogue, not against
-      // the five branch pages: a unit another mod's page put into this crew is a real vehicle and
-      // is left alone here, while a save from the panel still cannot put one in.
+      // A slot may never hold a vehicle this player does not own, nor may two country_un crews
+      // hold the same vehicle simultaneously.
+      const seenActive = new Set<string>();
       for (const crew of crews) {
         const vehicle = crewVehicleOf(crew);
-        if (vehicle && (!hangar.has(vehicle) || !known.has(vehicle))) clearSlot(crew);
+        if (!vehicle) continue;
+        if (!hangar.has(vehicle) || !known.has(vehicle) || seenActive.has(vehicle)) {
+          clearSlot(crew);
+        } else {
+          seenActive.add(vehicle);
+        }
       }
 
       const stored = lineupOf(userId);
@@ -187,7 +196,7 @@ export default {
       const name = raw.replace(/[^a-zA-Z0-9_.-]/g, '').toLowerCase();
       if (!name) return { status: 404, contentType: 'text/plain; charset=utf-8', body: 'no icon' };
       // The client may ask without an extension: look the file up with each supported one.
-      const candidates = /\.[a-z0-9]+$/.test(name) ? [name] : [name + '.svg', name + '.avif', name + '.png'];
+      const candidates = /\.(svg|avif|png)$/.test(name) ? [name] : [name + '.svg', name + '.avif', name + '.png'];
       for (const candidate of candidates) {
         const bytes = readBinary(ctx, join('assets', 'icons', candidate));
         if (bytes) return { status: 200, contentType: contentTypeOf(candidate), body: bytes };
@@ -213,16 +222,20 @@ export default {
     }));
     ctx.routes.http.register('/api/config', (request) => {
       if (request.method === 'GET') return json(200, { slots: UN_SLOTS, min: 1, max: MAX_UN_SLOTS });
+      if (request.method !== 'POST') return json(405, { ok: false, error: 'METHOD_NOT_ALLOWED' });
       if (!fromLocalPanel(request)) return json(403, { ok: false, error: 'FORBIDDEN_ORIGIN' });
       const body = readBody(request);
       if (body === undefined) return json(400, { ok: false, error: 'BAD_JSON' });
       const wanted = (body as { slots?: unknown })?.slots;
       if (typeof wanted !== 'number' || !Number.isFinite(wanted)) return json(400, { ok: false, error: 'BAD_REQUEST' });
       const next = Math.min(MAX_UN_SLOTS, Math.max(1, Math.trunc(wanted)));
-      // The file is the record: write it before adopting the value, so a read-only mod folder
-      // leaves the panel and the crews on the size the file still says instead of half-applying.
+      // Persist before adopting the value so a write failure leaves the panel and crews consistent.
       try {
-        writeJsonAtomic(join(ctx.modDir, CONFIG_FILE), { slots: next });
+        if (sharedStore) {
+          sharedStore.write({ slots: next });
+        } else {
+          writeJsonAtomic(join(ctx.modDir, CONFIG_FILE), { slots: next });
+        }
       } catch (error) {
         ctx.logger.warn('united-action: cannot save ' + CONFIG_FILE + ': ' + describeError(error));
         return json(500, { ok: false, error: 'WRITE_FAILED', slots: UN_SLOTS });
@@ -233,6 +246,9 @@ export default {
     });
     ctx.routes.http.register('/api/lineup', (request) => {
       syncCatalogue();
+      if (request.method !== 'GET' && request.method !== 'POST') {
+        return json(405, { ok: false, error: 'METHOD_NOT_ALLOWED' });
+      }
       // Checked before anything else: a save from another page must not even learn who is loaded.
       if (request.method !== 'GET' && !fromLocalPanel(request)) {
         return json(403, { ok: false, error: 'FORBIDDEN_ORIGIN' });
@@ -253,10 +269,17 @@ export default {
       if (!Array.isArray(list)) return json(400, { ok: false, error: 'BAD_REQUEST' });
       const hangar = owned(player);
       // null keeps a slot empty: the panel sends it so a vehicle above never shifts down a crew.
-      // A unit the branch has no page for is dropped the same way an unknown name is.
-      const accepted: (string | null)[] = list
-        .slice(0, UN_SLOTS)
-        .map((name) => (typeof name === 'string' && name !== '' && selectableNames.has(name) && hangar.has(name) ? name : null));
+      // Duplicates and units the branch has no page for are dropped to null.
+      const seen = new Set<string>();
+      const accepted: (string | null)[] = trimHoles(
+        list.slice(0, UN_SLOTS).map((name) => {
+          if (typeof name !== 'string' || name === '' || !selectableNames.has(name) || !hangar.has(name) || seen.has(name)) {
+            return null;
+          }
+          seen.add(name);
+          return name;
+        }),
+      );
       lineups.set(player, accepted);
       ctx.storage.forPlayer(player).write({ vehicles: accepted, pending: true });
       return json(200, { ok: true, player, vehicles: accepted });
@@ -422,11 +445,15 @@ function ensureCrewSlots(profile: Blk, slots: number): Blk[] {
   // id, its skills and its training history survive instead of becoming a fresh empty crew.
   const closed = findBlock(profile, 'wtoClosedCrews');
   if (closed) {
+    const activeVehicles = new Set(united.map(crewVehicleOf).filter((v): v is string => v !== undefined));
     const archived = closed.blocks
       .filter((crew) => /^c\d+$/.test(crew.name) && crewCountry(crew) === COUNTRY)
       .sort((a, b) => Number(a.name.slice(1)) - Number(b.name.slice(1)));
     while (united.length < slots && archived.length > 0) {
       const crew = archived.shift()!;
+      const vehicle = crewVehicleOf(crew);
+      if (vehicle && activeVehicles.has(vehicle)) clearSlot(crew);
+      else if (vehicle) activeVehicles.add(vehicle);
       closed.blocks = closed.blocks.filter((block) => block !== crew);
       crews.blocks.push(crew);
       united = [...united, crew];
@@ -483,7 +510,7 @@ const byCrewId = (a: Blk, b: Blk): number => Number(a.name.slice(1)) - Number(b.
  */
 function fromLocalPanel(request: HttpRequest): boolean {
   const host = headerValue(request.headers, 'host');
-  if (host === undefined || !/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host)) return false;
+  if (host === undefined || !/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i.test(host)) return false;
   const origin = headerValue(request.headers, 'origin');
   if (origin === undefined) return true;
   return origin.toLowerCase() === 'http://' + host.toLowerCase();

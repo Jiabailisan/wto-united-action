@@ -94,7 +94,7 @@ if (gameArg) {
     }
   }
   const wpcost = decodeBlk(getFile(char, 'config/wpcost.blk'), sharedNames(char));
-  const listed = [...read('client/packs/char.vromfs.bin/config/shop.blk.patch.blk').matchAll(/^ {6}([a-z0-9_]+) \{$/gm)].map((m) => m[1]);
+  const listed = [...read('client/packs/char.vromfs.bin/config/shop.blk.patch.blk').matchAll(/^ {6}([a-zA-Z0-9_.-]+) \{$/gm)].map((m) => m[1]);
   const known = new Set(wpcost.blocks.map((block) => block.name));
   const missing = listed.filter((id) => !known.has(id));
   report(missing.length === 0, 'every tree entry exists in wpcost.blk', missing.slice(0, 5).join(','));

@@ -123,7 +123,7 @@ var lineupLoaded = false;
 
 function t(key) { return I18N[lang][key]; }
 function $(id) { return document.getElementById(id); }
-function icon(id) { return '/mods/jiabailisan.united-action/icon/' + id; }
+function icon(id) { return '/mods/jiabailisan.united-action/icon/' + encodeURIComponent(id); }
 function pick(entry, fallback) {
   if (!entry) return fallback;
   return (lang === 'zh' ? (entry.zh || entry.en) : (entry.en || entry.zh)) || fallback;
@@ -174,15 +174,17 @@ function buildSlots(n) {
 buildSlots(SLOTS);
 
 /** Adopt the slot count the server reports, dropping any selection that no longer fits. */
-function applyServerSlots(slots) {
+function applyServerSlots(slots, markDirty) {
   var count = Number(slots);
   if (!count || count < 1 || count === SLOTS) return;
   buildSlots(count);
   if (chosen.length > count) {
     chosen = chosen.slice(0, count);
-    revision += 1;
-    chosenSeq += 1;
-    dirty = true;
+    if (markDirty) {
+      revision += 1;
+      chosenSeq += 1;
+      dirty = true;
+    }
   }
 }
 
@@ -239,7 +241,9 @@ function rebuildSelects() {
     if (c && !seenCountry[c]) { seenCountry[c] = true; var o = document.createElement('option'); o.value = c; o.textContent = countryLabel(c); countrySel.appendChild(o); }
     if (all[i].rank > 0) seenRank[all[i].rank] = true;
   }
-  for (var r = 1; r <= 9; r++) if (seenRank[r]) { var ro = document.createElement('option'); ro.value = String(r); ro.textContent = 'R' + r; rankSel.appendChild(ro); }
+  Object.keys(seenRank).map(Number).sort(function (a, b) { return a - b; }).forEach(function (r) {
+    var ro = document.createElement('option'); ro.value = String(r); ro.textContent = 'R' + r; rankSel.appendChild(ro);
+  });
   // Checked against the options built above instead of a selector: a country id or rank never
   // has to be quoted into a selector string, with the same "keep it only while it still exists".
   countrySel.value = keepC && seenCountry[keepC] ? keepC : 'all';
@@ -248,11 +252,16 @@ function rebuildSelects() {
 
 function renderSlots() {
   slotEls.forEach(function (el, i) {
+    var id = chosen[i];
     var v = null;
-    for (var k = 0; k < all.length; k++) if (all[k].name === chosen[i]) { v = all[k]; break; }
-    el.className = 'slot' + (v ? ' filled' : '');
-    el.innerHTML = v
-      ? '<img src="' + esc(icon(v.name)) + '" onerror="this.style.display=\'none\'"><span>' + esc(vehicleLabel(v)) + '</span>'
+    if (id) {
+      for (var k = 0; k < all.length; k++) if (all[k].name === id) { v = all[k]; break; }
+    }
+    var filled = !!id;
+    var label = v ? vehicleLabel(v) : (id ? pick(names[id], id) : '');
+    el.className = 'slot' + (filled ? ' filled' : '');
+    el.innerHTML = filled
+      ? '<img src="' + esc(icon(id)) + '" onerror="this.style.display=\'none\'"><span>' + esc(label) + '</span>'
       : '<span>' + (i + 1) + '</span>';
   });
 }
@@ -380,7 +389,7 @@ $('slotsInput').onchange = function () {
         buildSlots(SLOTS);
         return;
       }
-      applyServerSlots(data.slots);
+      applyServerSlots(data.slots, dirty);
       render();
       $('msg').textContent = t('slotsSaved')(data.slots);
     })
@@ -459,7 +468,7 @@ function loadData() {
     all = (res[0] && res[0].vehicles) || [];
     countries = res[1] || {};
     names = res[2] || {};
-    applyServerSlots(res[0] && res[0].slots);
+    applyServerSlots(res[0] && res[0].slots, false);
     if (res[4] && $('slotsInput')) {
       if (Number(res[4].min)) $('slotsInput').min = String(res[4].min);
       if (Number(res[4].max)) $('slotsInput').max = String(res[4].max);
@@ -486,6 +495,7 @@ function refresh() {
   return api(API + 'session').then(function (session) {
     if (!resolveAccount(session)) {
       applyStaticText();
+      render();
       $('msg').textContent = players.length > 1 ? t('errors').NO_ACCOUNT : t('errors').NO_PROFILE;
       return null;
     }
@@ -495,10 +505,9 @@ function refresh() {
   });
 }
 
-$('moreBtn').onclick = maybeLoadMore;
+$('moreBtn').onclick = function () { if (shown < filtered.length) renderMore(); };
 ['scroll', 'wheel', 'touchmove', 'resize'].forEach(function (eventName) {
   window.addEventListener(eventName, maybeLoadMore, { passive: true });
-  if (document.addEventListener) document.addEventListener(eventName, maybeLoadMore, { passive: true });
 });
 $('reload').onclick = refresh;
 var lastFocusRefresh = 0;
