@@ -4,12 +4,22 @@
   "features": [],
   "variants": [
     {
-      "written_for": "2.61.0.67",
-      "file": "scripts/slotbar/slotbarwidget.nut",
+      "written_for": "2.63.0.24",
+      "file": "scripts/slotbar/slotbarwidgetview.nut",
       "edits": [
         {
           "find": "find.nut",
           "replace": "replace.nut"
+        }
+      ]
+    },
+    {
+      "written_for": "2.61.0.67",
+      "file": "scripts/slotbar/slotbarwidget.nut",
+      "edits": [
+        {
+          "find": "find-261.nut",
+          "replace": "replace-261.nut"
         }
       ]
     }

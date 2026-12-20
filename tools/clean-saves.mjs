@@ -8,7 +8,13 @@ import { join } from 'node:path';
 import { decodeBlk, encodeBlk, ensureBlock, findBlock } from './lib/blk/src/index.ts';
 
 const args = new Map();
-for (let i = 2; i < process.argv.length; i += 2) args.set(process.argv[i], process.argv[i + 1]);
+for (let i = 2; i < process.argv.length; i += 1) {
+  const token = process.argv[i];
+  if (!token.startsWith('--')) continue;
+  const eq = token.indexOf('=');
+  if (eq >= 0) args.set(token.slice(0, eq), token.slice(eq + 1));
+  else if (i + 1 < process.argv.length) args.set(token, process.argv[(i += 1)]);
+}
 const data = args.get('--data');
 if (!data) {
   console.error('usage: node tools/clean-saves.mjs --data "<data folder>"');
@@ -39,8 +45,13 @@ function writeAtomic(path, bytes) {
 let profiles = 0;
 let removed = 0;
 let vacated = 0;
-for (const entry of readdirSync(join(data, 'saves'))) {
-  const path = join(data, 'saves', entry, 'profile.blk');
+const savesDir = join(data, 'saves');
+if (!existsSync(savesDir)) {
+  console.log('no saves folder found at ' + savesDir + ', nothing to clean');
+  process.exit(0);
+}
+for (const entry of readdirSync(savesDir)) {
+  const path = join(savesDir, entry, 'profile.blk');
   let stat;
   try { stat = statSync(path); } catch { continue; }
   if (!stat.isFile()) continue;

@@ -14,9 +14,16 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { decodeBlk } from './lib/blk/src/index.ts';
 import { readArchive, getFile } from './lib/vromfs/src/index.ts';
 import { sharedNames } from './lib/archive-names.mjs';
+import { patchFolders, readPatch } from './lib/gui-patches.mjs';
 
 const args = new Map();
-for (let i = 2; i < process.argv.length; i += 2) args.set(process.argv[i], process.argv[i + 1]);
+for (let i = 2; i < process.argv.length; i += 1) {
+  const token = process.argv[i];
+  if (!token.startsWith('--')) continue;
+  const eq = token.indexOf('=');
+  if (eq >= 0) args.set(token.slice(0, eq), token.slice(eq + 1));
+  else if (i + 1 < process.argv.length) args.set(token, process.argv[(i += 1)]);
+}
 const toolsDir = dirname(fileURLToPath(import.meta.url));
 const modDir = resolve(args.get('--mod') ?? join(toolsDir, '..'));
 const gameArg = args.get('--game');
@@ -70,18 +77,14 @@ if (gameArg) {
   const char = readArchive(readFileSync(join(game, 'char.vromfs.bin')));
   const gui = readArchive(readFileSync(join(game, 'gui.vromfs.bin')));
   const script = (pack, path) => Buffer.from(getFile(pack, path)).toString('utf8');
-  const checks = [
-    ['un-flag-icon', 'scripts/slotbar/slotbarwidget.nut', 'find.nut'],
-    ['flag-fallback', 'scripts/options/countryflagspreset.nut', 'find.nut'],
-    ['panel-menu', 'scripts/mainmenu/topmenubuttonsconfigs.nut', 'find-entry.nut'],
-    ['panel-menu', 'scripts/mainmenu/topmenubuttonsconfigs.nut', 'find-import.nut'],
-    ['panel-menu-sections', 'scripts/mainmenu/topmenusectionsconfigs.nut', 'find.nut'],
-    ['un-crew-assign', 'scripts/unit/unit.nut', 'find.nut'],
-    ['un-preset-guard', 'scripts/slotbar/slotbarpresets.nut', 'find-empty.nut'],
-    ['un-preset-guard', 'scripts/slotbar/slotbarpresets.nut', 'find-assert.nut'],
-  ];
-  for (const [dir, path, frag] of checks) {
-    report(matchesOnce(script(gui, path), fragment(dir, frag)), 'fragment ' + dir + '/' + frag + ' matches ' + path.split('/').pop());
+  const patchesRoot = join(modDir, 'client', 'gui-patches');
+  for (const folder of patchFolders(patchesRoot)) {
+    const patch = readPatch(patchesRoot, folder);
+    const matching = patch.variants.find((variant) =>
+      gui.files.has(variant.file) && variant.edits.every((edit) => matchesOnce(script(gui, variant.file), edit.find)));
+    report(matching !== undefined,
+      'gui patch ' + folder + ' matches this client',
+      matching ? ('variant=' + matching.writtenFor + ' file=' + matching.file) : 'no matching variant');
   }
   // The fragments above are only meaningful for the build they were recorded from: fingerprint
   // every target script (tools/fixtures/gui-patches.json) and confirm this client is that build.
@@ -242,11 +245,13 @@ report(!archivedCrews.includes('c1') && archivedCrews.includes('c2'), 'new crew 
 // icon can be requested without an extension (the icon set itself is generated, so use a temp one)
 const iconDir = join(modDir, 'assets', 'icons');
 const tempIcon = join(iconDir, 'us_m2a4.svg');
+const hadIconDir = existsSync(iconDir);
 const madeIcon = !existsSync(tempIcon);
 if (madeIcon) { mkdirSync(iconDir, { recursive: true }); writeFileSync(tempIcon, '<svg/>'); }
 const icon = routes.get('/icon/*')({ method: 'GET', path: '/mods/jiabailisan.united-action/icon/us_m2a4', query: {} });
 report(icon.status === 200, 'icon resolves without an extension', String(icon.status));
 if (madeIcon) rmSync(tempIcon, { force: true });
+if (!hadIconDir && existsSync(iconDir) && readdirSync(iconDir).length === 0) rmSync(iconDir, { recursive: true, force: true });
 
 // malformed bodies
 report(JSON.parse(httpPost(lineupRoute, '/api/lineup', {}, 'null').body).error === 'BAD_REQUEST', 'null body rejected');
@@ -521,6 +526,70 @@ report(JSON.parse(lineupRoute({ method: 'GET', path: '/api/lineup', query: { pla
   report(listedAfterPush.vehicles.some((v) => v.name === 'us_late_tank'), 'the panel follows a catalogue that grew in place');
   datasetStore.set('vehicle-catalogue', originalCatalogue);
   routes.get('/api/vehicles')({ method: 'GET', path: '/api/vehicles', query: {} });
+}
+
+// shared() storage (mods-data) takes precedence over united-action.config.json
+{
+  let sharedValue = { slots: 7 };
+  let sharedWrites = 0;
+  const sharedRoutes = new Map();
+  let sharedDatasets = null;
+  let sharedRefresh = null;
+  const playerStores = new Map();
+  const sharedMod = await import(pathToFileURL(join(modDir, 'server/index.ts')).href + '?shared=' + Date.now());
+  sharedMod.default.setup({
+    modDir,
+    logger: { info() {}, warn() {} },
+    storage: {
+      shared() {
+        return {
+          read: () => sharedValue,
+          write: (value) => { sharedValue = value; sharedWrites += 1; },
+        };
+      },
+      forPlayer(userId) {
+        if (!playerStores.has(userId)) playerStores.set(userId, { value: undefined });
+        const slot = playerStores.get(userId);
+        return { read: () => slot.value, write: (value) => { slot.value = value; } };
+      },
+    },
+    hooks: { onDatasetsLoaded(fn) { sharedDatasets = fn; }, profile: { onRefresh(fn) { sharedRefresh = fn; } } },
+    routes: { http: { register(path, fn) { sharedRoutes.set(path, fn); } } },
+  });
+  sharedDatasets({
+    vehicles: [
+      { name: 'us_m2a4', rank: 1, unitClass: 'exp_tank', country: 'country_usa' },
+      { name: 'us_f2a', rank: 1, unitClass: 'exp_fighter', country: 'country_usa' },
+    ],
+  });
+  const sharedCfgRoute = sharedRoutes.get('/api/config');
+  const sharedCfgGet = JSON.parse(sharedCfgRoute({ method: 'GET', path: '/api/config', query: {} }).body);
+  report(sharedCfgGet.slots === 7 && sharedCfgGet.storage === 'mods-data', 'shared() config reads from mods-data', JSON.stringify(sharedCfgGet));
+  const fileBefore = existsSync(join(modDir, 'united-action.config.json')) ? readFileSync(join(modDir, 'united-action.config.json'), 'utf8') : null;
+  const sharedCfgPost = JSON.parse(httpPost(sharedCfgRoute, '/api/config', {}, JSON.stringify({ slots: 3 })).body);
+  report(sharedCfgPost.ok === true && sharedCfgPost.slots === 3 && sharedCfgPost.storage === 'mods-data' && sharedWrites === 1,
+    'shared() config writes go to mods-data', JSON.stringify(sharedCfgPost));
+  report(sharedValue.slots === 3, 'mods-data store holds the updated slot count');
+  const fileAfter = existsSync(join(modDir, 'united-action.config.json')) ? readFileSync(join(modDir, 'united-action.config.json'), 'utf8') : null;
+  report(fileBefore === fileAfter, 'mods-data write leaves united-action.config.json untouched');
+
+  // pending sync trims to UN_SLOTS and deduplicates vehicles if storage was edited externally
+  const pTrim = profileOf(['us_m2a4', 'us_f2a']);
+  playerStores.set('user-trim', { value: { vehicles: ['us_m2a4', 'us_m2a4', 'us_f2a', 'us_m2a4'], pending: true } });
+  sharedRefresh(pTrim, 'user-trim');
+  const trimCrews = pTrim.blocks.find((b) => b.name === 'crews').blocks;
+  report(trimCrews.length === 3, 'shared() slot count creates three crews', String(trimCrews.length));
+  report(slotVehicleIn(trimCrews[0]) === 'us_m2a4' && slotVehicleIn(trimCrews[1]) === '' && slotVehicleIn(trimCrews[2]) === 'us_f2a',
+    'pending sync deduplicates vehicles across crews');
+  report(JSON.stringify(playerStores.get('user-trim').value.vehicles) === JSON.stringify(['us_m2a4', null, 'us_f2a']),
+    'pending sync trims and deduplicates stored line-up', JSON.stringify(playerStores.get('user-trim').value));
+
+  // /api/lineup POST reports removed invalid/unowned/duplicate entries
+  const filteredSave = JSON.parse(httpPost(sharedRoutes.get('/api/lineup'), '/api/lineup', { player: 'user-trim' },
+    JSON.stringify({ vehicles: ['us_m2a4', 'us_m2a4', 'ghost_tank', 'us_f2a'] })).body);
+  report(filteredSave.ok === true && Array.isArray(filteredSave.removed)
+    && filteredSave.removed.includes('us_m2a4') && filteredSave.removed.includes('ghost_tank') && filteredSave.removed.includes('us_f2a'),
+    'lineup save reports filtered/removed vehicles', JSON.stringify(filteredSave));
 }
 
 if (problems.length > 0) {

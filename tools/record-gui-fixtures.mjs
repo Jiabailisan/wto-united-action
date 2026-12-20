@@ -19,7 +19,13 @@ import { patchFolders, readPatch } from './lib/gui-patches.mjs';
 
 const modDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = new Map();
-for (let i = 2; i < process.argv.length; i += 2) args.set(process.argv[i], process.argv[i + 1]);
+for (let i = 2; i < process.argv.length; i += 1) {
+  const token = process.argv[i];
+  if (!token.startsWith('--')) continue;
+  const eq = token.indexOf('=');
+  if (eq >= 0) args.set(token.slice(0, eq), token.slice(eq + 1));
+  else if (i + 1 < process.argv.length) args.set(token, process.argv[(i += 1)]);
+}
 const gameArg = args.get('--game');
 const build = args.get('--build');
 const out = resolve(modDir, args.get('--out') ?? 'tools/fixtures/gui-patches.json');

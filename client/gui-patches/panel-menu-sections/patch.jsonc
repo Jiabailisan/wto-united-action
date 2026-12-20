@@ -4,7 +4,7 @@
   "features": [],
   "variants": [
     {
-      "written_for": "2.61.0.67",
+      "written_for": "2.63.0.24",
       "file": "scripts/mainmenu/topmenusectionsconfigs.nut",
       "edits": [
         {

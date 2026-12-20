@@ -1,1 +1,1 @@
-        countryIcon = getCountryIcon(this.customViewCountryData?[country].icon ?? country)
+    countryIcon = getCountryIcon(customViewCountryData?[country].icon ?? country)

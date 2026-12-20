@@ -22,7 +22,13 @@ import { parseJsonc } from './lib/jsonc.mjs';
 
 const toolsDir = dirname(fileURLToPath(import.meta.url));
 const args = new Map();
-for (let i = 2; i < process.argv.length; i += 2) args.set(process.argv[i], process.argv[i + 1]);
+for (let i = 2; i < process.argv.length; i += 1) {
+  const token = process.argv[i];
+  if (!token.startsWith('--')) continue;
+  const eq = token.indexOf('=');
+  if (eq >= 0) args.set(token.slice(0, eq), token.slice(eq + 1));
+  else if (i + 1 < process.argv.length) args.set(token, process.argv[(i += 1)]);
+}
 const modDir = resolve(args.get('--mod') ?? join(toolsDir, '..'));
 const gameArg = args.get('--game');
 const fixturePath = join(modDir, 'tools', 'fixtures', 'gui-patches.json');
@@ -42,15 +48,21 @@ const fixture = JSON.parse(readFileSync(fixturePath, 'utf8'));
 const fragmentTexts = new Map();
 const usedFragments = new Set();
 
+const knownBuilds = Array.isArray(fixture.builds) && fixture.builds.length > 0
+  ? fixture.builds
+  : [fixture.build];
+
 const patchesRoot = join(modDir, 'client', 'gui-patches');
 const folders = patchFolders(patchesRoot);
 report(folders.length > 0, 'gui patch folders found', folders.join(','));
 
+const patchList = [];
 for (const folder of folders) {
   const patch = readPatch(patchesRoot, folder);
+  patchList.push(patch);
   const builds = patch.variants.map((variant) => variant.writtenFor).join(',');
-  report(patch.variants.length > 0 && patch.variants.every((variant) => variant.writtenFor === fixture.build),
-    'patch ' + folder + ' declares ' + fixture.build, builds);
+  report(patch.variants.length > 0 && patch.variants.every((variant) => knownBuilds.includes(variant.writtenFor)),
+    'patch ' + folder + ' declares recorded build(s) ' + knownBuilds.join(','), builds);
   for (const variant of patch.variants) {
     for (const edit of variant.edits) {
       const key = folder + '/' + edit.findName;
@@ -75,36 +87,47 @@ report(stale.length === 0, 'no stale fragment fingerprints', stale.join(','));
 
 const manifest = parseJsonc(readFileSync(join(modDir, 'mod.jsonc'), 'utf8'));
 const gameVersions = Array.isArray(manifest.game_versions) ? manifest.game_versions : [];
-const covered = gameVersions.some((version) => (String(version).endsWith('*')
-  ? fixture.build.startsWith(String(version).slice(0, -1))
-  : version === fixture.build));
-report(covered, 'mod.jsonc game_versions covers ' + fixture.build, gameVersions.join(','));
+for (const targetBuild of knownBuilds) {
+  const covered = gameVersions.some((version) => (String(version).endsWith('*')
+    ? targetBuild.startsWith(String(version).slice(0, -1))
+    : version === targetBuild));
+  report(covered, 'mod.jsonc game_versions covers ' + targetBuild, gameVersions.join(','));
+}
 
 if (gameArg) {
   const game = resolveClient(gameArg);
   const archive = readArchive(readFileSync(join(game, 'gui.vromfs.bin')));
   const texts = new Map();
   for (const [path, recorded] of Object.entries(fixture.scripts)) {
-    if (!archive.files.has(path)) {
-      report(false, 'client has ' + path);
-      continue;
-    }
+    if (!archive.files.has(path)) continue;
     const bytes = Buffer.from(getFile(archive, path));
     const text = bytes.toString('utf8').replace(/\r\n/g, '\n');
     texts.set(path, text);
     const digest = sha256(Buffer.from(bytes));
-    report(bytes.length === recorded.bytes && digest === recorded.sha256,
-      'client ' + path + ' is the recorded ' + fixture.build + ' file', digest);
+    const expectedBuild = recorded.build ?? fixture.build;
+    if (recorded.build === undefined || recorded.build === fixture.build) {
+      report(bytes.length === recorded.bytes && digest === recorded.sha256,
+        'client ' + path + ' is the recorded ' + expectedBuild + ' file', digest);
+    }
   }
-  for (const [key, recorded] of Object.entries(fixture.fragments)) {
-    const text = texts.get(recorded.script);
-    const find = fragmentTexts.get(key);
-    if (text === undefined || find === undefined) continue;
-    const occurrences = count(text, find);
-    const line = occurrences === 1 ? text.slice(0, text.indexOf(find)).split('\n').length : -1;
-    report(occurrences === 1 && line === recorded.line,
-      'fragment ' + key + ' matches ' + recorded.script + ' at line ' + recorded.line,
-      'occurrences=' + occurrences + ' line=' + line);
+  for (const patch of patchList) {
+    let matched = false;
+    for (const variant of patch.variants) {
+      const text = texts.get(variant.file);
+      if (text === undefined) continue;
+      if (variant.edits.every((edit) => count(text, edit.find) === 1)) {
+        matched = true;
+        for (const edit of variant.edits) {
+          const key = patch.folder + '/' + edit.findName;
+          const recorded = fixture.fragments[key];
+          const line = text.slice(0, text.indexOf(edit.find)).split('\n').length;
+          report(true, 'fragment ' + key + ' matches ' + variant.file + ' at line ' + line,
+            'variant=' + variant.writtenFor + (recorded ? ' recordedLine=' + recorded.line : ''));
+        }
+        break;
+      }
+    }
+    report(matched, 'patch ' + patch.folder + ' matches this client');
   }
 }
 

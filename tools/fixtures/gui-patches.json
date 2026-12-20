@@ -1,6 +1,10 @@
 {
-  "build": "2.61.0.67",
-  "recorded_from": "gui.vromfs.bin of a 2.61.0.67 client (read-only)",
+  "build": "2.63.0.24",
+  "builds": [
+    "2.63.0.24",
+    "2.61.0.67"
+  ],
+  "recorded_from": "gui.vromfs.bin of 2.63.0.24 (primary) and 2.61.0.67 (legacy variant) clients (read-only)",
   "recorded_by": "node tools/record-gui-fixtures.mjs",
   "scripts": {
     "scripts/options/countryflagspreset.nut": {
@@ -9,29 +13,35 @@
       "sha256": "9cad2c6b0cbad78b7a87d914e5c791e830826db192761220125404841b937e7e"
     },
     "scripts/mainmenu/topmenubuttonsconfigs.nut": {
-      "bytes": 19594,
-      "lines": 472,
-      "sha256": "b62dd8074e90c7b6794c9245f3a632f2e2b896eac46e1f9014120c32ad3e221a"
+      "bytes": 19793,
+      "lines": 470,
+      "sha256": "c6b0630ea20cc0b30148e5b689397e735807df2bb4614fc2b0ad037d0239f405"
     },
     "scripts/mainmenu/topmenusectionsconfigs.nut": {
-      "bytes": 3604,
-      "lines": 131,
-      "sha256": "125872973942e5075d403d15f1d8c77ca0e9a6aaade44252eaa72fdc7b3a0b49"
+      "bytes": 3630,
+      "lines": 129,
+      "sha256": "d1be5e7ea93c2d022058b038ffcd6d676cd186b34ec9646e324c762726682100"
     },
     "scripts/unit/unit.nut": {
-      "bytes": 26477,
-      "lines": 768,
-      "sha256": "acfe44f9ac73f95d5ffcf5d921c10e8cde5aeb882e39caeb9faa9191b172e3f9"
+      "bytes": 27130,
+      "lines": 786,
+      "sha256": "7093c1bfc97e41e31dff9dc5b7769443b636abbf77afb17f103ebaafb5e5273b"
+    },
+    "scripts/slotbar/slotbarwidgetview.nut": {
+      "bytes": 5942,
+      "lines": 136,
+      "sha256": "76517a19a9d36c57998d37f12820fe154db7dc121af6ab1b09826b4ec6143ddc"
     },
     "scripts/slotbar/slotbarwidget.nut": {
+      "build": "2.61.0.67",
       "bytes": 73247,
       "lines": 2036,
       "sha256": "7d0f3f46c896bed578ec7595e4f7346e6f3991aec07f0639930c3624e7c50b27"
     },
     "scripts/slotbar/slotbarpresets.nut": {
-      "bytes": 25116,
+      "bytes": 25138,
       "lines": 731,
-      "sha256": "206848a50095409e5f762c60a9fa4063844a1378943ac48854cad49a3d32ac5d"
+      "sha256": "c8c3bfa22752d627e334a66d5ff4afa6838bc71c487f0428b6c7b6c8a826dd26"
     }
   },
   "fragments": {
@@ -53,24 +63,31 @@
       "script": "scripts/mainmenu/topmenubuttonsconfigs.nut",
       "bytes": 25,
       "sha256": "44f5c27eedf7765a301b09ac3bf994aac3f4861d137ff366e7aac37e67986b9f",
-      "line": 454,
+      "line": 452,
       "occurrences": 1
     },
     "panel-menu-sections/find.nut": {
       "script": "scripts/mainmenu/topmenusectionsconfigs.nut",
       "bytes": 57,
       "sha256": "171427ea088835b88a97f286362b7aed7626dd0f8a6cf0d86623b092b12593f2",
-      "line": 125,
+      "line": 123,
       "occurrences": 1
     },
     "un-crew-assign/find.nut": {
       "script": "scripts/unit/unit.nut",
       "bytes": 109,
       "sha256": "ff37381a9b64d05a03344deee56aaa0ccf1014b8c8cd1a74b5b59d160b960845",
-      "line": 540,
+      "line": 547,
       "occurrences": 1
     },
     "un-flag-icon/find.nut": {
+      "script": "scripts/slotbar/slotbarwidgetview.nut",
+      "bytes": 81,
+      "sha256": "16f9944dfcbdb1408fc191625feb2c96e2bb9b915a96289c24eed33bf3c5d0e8",
+      "line": 91,
+      "occurrences": 1
+    },
+    "un-flag-icon/find-261.nut": {
       "script": "scripts/slotbar/slotbarwidget.nut",
       "bytes": 90,
       "sha256": "c5799bfde1bba90375f28b903858ca66e7dd1e0eda6adbd3fd4d9e32352ebfaa",

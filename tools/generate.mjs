@@ -14,7 +14,7 @@
  *   node tools/generate.mjs --game "F:\\WTOffline" --out .
  * Options: --tree reserve|all (default reserve), --dry-run
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeBlk } from './lib/blk/src/index.ts';
@@ -32,7 +32,8 @@ const PANEL_URL = 'http://{{LOCAL_ENDPOINT}}/mods/jiabailisan.united-action/pane
 // The build every GUI patch fragment was last verified against. tools/fixtures/gui-patches.json
 // holds the fingerprints of that build's scripts, and node tools/check-gui-fixtures.mjs compares
 // the fragments with them offline (CI) or with a real client (--game). Update both together.
-const GUI_PATCH_BUILD = '2.61.0.67';
+const GUI_PATCH_BUILD = '2.63.0.24';
+const GUI_PATCH_BUILD_LEGACY = '2.61.0.67';
 
 const UNIT_FOLDERS = {
   aircraft: ['gamedata/flightmodels/'],
@@ -87,7 +88,7 @@ for (const block of wpcost.blocks) {
   const country = stringParam(block, 'country');
   const unitClass = stringParam(block, 'unitClass');
   if (!country || !country.startsWith('country_')) { skipped.noCountry.push(id); continue; }
-  if (!unitClass || !BRANCH_OF_CLASS[unitClass]) { skipped.noClass.push(id); continue; }
+  if (!unitClass || !Object.hasOwn(BRANCH_OF_CLASS, unitClass)) { skipped.noClass.push(id); continue; }
   if (!tagNames.has(id)) { skipped.noUnitTags.push(id); continue; }
   const branch = BRANCH_OF_CLASS[unitClass];
   const modelPath = unitModelPath(id, branch);
@@ -149,15 +150,26 @@ writeText(join(out, 'client/gui-patches/un-flag-icon/patch.jsonc'), JSON.stringi
   id: 'united-action/flag-icon',
   title: 'Use the United Action flag for its country tab',
   features: [],
-  variants: [{
-    written_for: GUI_PATCH_BUILD,
-    file: 'scripts/slotbar/slotbarwidget.nut',
-    edits: [{ find: 'find.nut', replace: 'replace.nut' }],
-  }],
+  variants: [
+    {
+      written_for: GUI_PATCH_BUILD,
+      file: 'scripts/slotbar/slotbarwidgetview.nut',
+      edits: [{ find: 'find.nut', replace: 'replace.nut' }],
+    },
+    {
+      written_for: GUI_PATCH_BUILD_LEGACY,
+      file: 'scripts/slotbar/slotbarwidget.nut',
+      edits: [{ find: 'find-261.nut', replace: 'replace-261.nut' }],
+    },
+  ],
 }, null, 2) + '\n');
 writeText(join(out, 'client/gui-patches/un-flag-icon/find.nut'),
-  '        countryIcon = getCountryIcon(this.customViewCountryData?[country].icon ?? country)\n');
+  '    countryIcon = getCountryIcon(customViewCountryData?[country].icon ?? country)\n');
 writeText(join(out, 'client/gui-patches/un-flag-icon/replace.nut'),
+  '    countryIcon = country == "country_un" ? "' + FLAG_ASSET + '" : getCountryIcon(customViewCountryData?[country].icon ?? country)\n');
+writeText(join(out, 'client/gui-patches/un-flag-icon/find-261.nut'),
+  '        countryIcon = getCountryIcon(this.customViewCountryData?[country].icon ?? country)\n');
+writeText(join(out, 'client/gui-patches/un-flag-icon/replace-261.nut'),
   '        countryIcon = country == "country_un" ? "' + FLAG_ASSET + '" : getCountryIcon(this.customViewCountryData?[country].icon ?? country)\n');
 
 writeText(join(out, 'client/gui-patches/flag-fallback/patch.jsonc'), JSON.stringify({
@@ -306,6 +318,9 @@ for (const vehicle of vehicles) {
     pending.push({ vehicle, icon: undefined });
   }
 }
+const iconsDir = join(out, 'assets', 'icons');
+mkdirSync(iconsDir, { recursive: true });
+const writtenIcons = new Set();
 for (const entry of pending) {
   let icon = entry.icon;
   if (!icon) {
@@ -313,9 +328,13 @@ for (const entry of pending) {
     if (model && iconByModel.has(model)) { icon = iconByModel.get(model); icons.model += 1; }
   }
   if (!icon) { icon = { ext: '.svg', bytes: Buffer.from(branchPlaceholder(entry.vehicle.branch)) }; icons.placeholder += 1; }
-  const target = join(out, 'assets', 'icons', entry.vehicle.id.toLowerCase() + icon.ext);
-  mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, icon.bytes);
+  const fileName = entry.vehicle.id.toLowerCase() + icon.ext;
+  writtenIcons.add(fileName);
+  writeFileSync(join(iconsDir, fileName), icon.bytes);
+}
+// Remove stale icons from previous client versions so deleted/renamed units do not linger.
+for (const existing of readdirSync(iconsDir)) {
+  if (!writtenIcons.has(existing)) rmSync(join(iconsDir, existing), { force: true });
 }
 stats.icons = icons.own + icons.model + icons.placeholder;
 stats.iconSources = icons;

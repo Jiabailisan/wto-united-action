@@ -30,5 +30,5 @@ export const BRANCH_ORDER = ['army', 'aviation', 'helicopters', 'ships', 'boats'
  * panel write a rifle into a country_un crew slot.
  */
 export function branchOfClass(unitClass) {
-  return BRANCH_OF_CLASS[unitClass] ?? 'other';
+  return Object.hasOwn(BRANCH_OF_CLASS, unitClass) ? BRANCH_OF_CLASS[unitClass] : 'other';
 }

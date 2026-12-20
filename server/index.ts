@@ -18,7 +18,14 @@ const CONFIG_FILE = 'united-action.config.json';
 interface BlkValue { readonly type?: string; readonly value?: unknown }
 interface BlkParam { name: string; value: BlkValue }
 interface Blk { name: string; params: BlkParam[]; blocks: Blk[] }
-interface VehicleInfo { readonly name: string; readonly rank: number; readonly unitClass: string; readonly country: string; readonly branch: string }
+interface VehicleInfo {
+  readonly name: string;
+  readonly rank: number;
+  readonly br?: number;
+  readonly unitClass: string;
+  readonly country: string;
+  readonly branch: string;
+}
 
 interface PlayerStorage { read<T>(): T | undefined; write(value: unknown): void }
 
@@ -57,7 +64,7 @@ interface ModContext {
   };
   readonly routes: {
     readonly http: {
-      register(subPath: string, fn: (request: HttpRequest) => { status?: number; contentType?: string; body: string | Uint8Array }): void;
+      register(subPath: string, fn: (request: HttpRequest) => { status?: number; contentType?: string; headers?: Record<string, string>; body: string | Uint8Array }): void;
     };
   };
 }
@@ -66,11 +73,13 @@ export default {
   setup(ctx: ModContext) {
     let UN_SLOTS = DEFAULT_UN_SLOTS;
     const sharedStore = ctx.storage.shared?.();
-    const configured = sharedStore?.read<{ slots?: unknown }>()?.slots
-      ?? readJson<{ slots?: unknown }>(ctx, CONFIG_FILE)?.slots;
+    const storedSlots = sharedStore?.read<{ slots?: unknown }>()?.slots;
+    const fileSlots = readJson<{ slots?: unknown }>(ctx, CONFIG_FILE)?.slots;
+    const configured = storedSlots ?? fileSlots;
+    const configLocation = sharedStore ? 'mods-data' : CONFIG_FILE;
     if (typeof configured === 'number' && Number.isFinite(configured)) {
       UN_SLOTS = Math.min(MAX_UN_SLOTS, Math.max(1, Math.trunc(configured)));
-      ctx.logger.info('united-action: line-up slots = ' + UN_SLOTS);
+      ctx.logger.info('united-action: line-up slots = ' + UN_SLOTS + ' (' + configLocation + ')');
     }
     const ownedByUser = new Map<string, Set<string>>();
     const lineups = new Map<string, (string | null)[]>();
@@ -90,6 +99,7 @@ export default {
     let catalogueSourceLength = -1;
     const labels = readJson<Record<string, { zh?: string; en?: string }>>(ctx, 'assets/names.json') ?? {};
     const panelHtml = readText(ctx, 'server/panel.html') ?? '<!doctype html><meta charset="utf-8"><h1>panel.html missing</h1>';
+    const iconCache = new Map<string, { contentType: string; body: Uint8Array }>();
 
     const owned = (userId: string): Set<string> => ownedByUser.get(userId) ?? new Set<string>();
 
@@ -135,6 +145,7 @@ export default {
     // Runs after every mod's dataset edits, so a catalogue replaced or mutated in place by another
     // mod's onDatasetsLoaded is rebuilt before the port opens.
     ctx.hooks.onCataloguesReady?.(() => {
+      iconCache.clear();
       syncCatalogue(true);
       ctx.logger.info('united-action: ' + catalogue.length + ' vehicles available');
     });
@@ -163,9 +174,18 @@ export default {
       const stored = lineupOf(userId);
       const pending = storageOf(userId).read<{ pending?: unknown }>()?.pending === true;
       if (pending) {
-        // The panel just saved: push its line-up into the crews. Ownership is re-checked here
-        // because the player may have lost a vehicle between saving and this refresh.
-        const checked = trimHoles(stored.map((name) => (name && hangar.has(name) && selectableNames.has(name) ? name : null)));
+        // The panel just saved: push its line-up into the crews. Re-check ownership, branch
+        // eligibility, slot cap and uniqueness in case the saved data changed or shrank.
+        const seenPending = new Set<string>();
+        const checked = trimHoles(
+          stored.slice(0, UN_SLOTS).map((name) => {
+            if (!name || !hangar.has(name) || !selectableNames.has(name) || seenPending.has(name)) {
+              return null;
+            }
+            seenPending.add(name);
+            return name;
+          }),
+        );
         applyLineup(crews, checked);
         lineups.set(userId, checked);
         storageOf(userId).write({ vehicles: checked, pending: false });
@@ -195,11 +215,29 @@ export default {
       const raw = request.path.slice(request.path.lastIndexOf('/') + 1);
       const name = raw.replace(/[^a-zA-Z0-9_.-]/g, '').toLowerCase();
       if (!name) return { status: 404, contentType: 'text/plain; charset=utf-8', body: 'no icon' };
+      const cached = iconCache.get(name);
+      if (cached) {
+        return {
+          status: 200,
+          contentType: cached.contentType,
+          headers: { 'cache-control': 'public, max-age=86400' },
+          body: cached.body,
+        };
+      }
       // The client may ask without an extension: look the file up with each supported one.
       const candidates = /\.(svg|avif|png)$/.test(name) ? [name] : [name + '.svg', name + '.avif', name + '.png'];
       for (const candidate of candidates) {
         const bytes = readBinary(ctx, join('assets', 'icons', candidate));
-        if (bytes) return { status: 200, contentType: contentTypeOf(candidate), body: bytes };
+        if (bytes) {
+          const contentType = contentTypeOf(candidate);
+          if (iconCache.size < 4500) iconCache.set(name, { contentType, body: bytes });
+          return {
+            status: 200,
+            contentType,
+            headers: { 'cache-control': 'public, max-age=86400' },
+            body: bytes,
+          };
+        }
       }
       return { status: 404, contentType: 'text/plain; charset=utf-8', body: 'no icon' };
     });
@@ -209,10 +247,18 @@ export default {
       const requested = request.query.player ?? '';
       const player = requested !== '' ? requested : activeUserId;
       const hangar = player && ownedByUser.has(player) ? owned(player) : new Set<string>();
+      let maxRank = 0;
+      const countrySet = new Set<string>();
+      for (const vehicle of selectable) {
+        if (vehicle.rank > maxRank) maxRank = vehicle.rank;
+        if (vehicle.country) countrySet.add(vehicle.country);
+      }
       return json(200, {
         slots: UN_SLOTS,
         player,
         ready: player !== null && ownedByUser.has(player) && known.size > 0,
+        maxRank,
+        countries: [...countrySet].sort(),
         vehicles: selectable.map((vehicle) => ({ ...vehicle, owned: hangar.has(vehicle.name) })),
       });
     });
@@ -221,7 +267,9 @@ export default {
       players: [...ownedByUser.keys()],
     }));
     ctx.routes.http.register('/api/config', (request) => {
-      if (request.method === 'GET') return json(200, { slots: UN_SLOTS, min: 1, max: MAX_UN_SLOTS });
+      if (request.method === 'GET') {
+        return json(200, { slots: UN_SLOTS, min: 1, max: MAX_UN_SLOTS, storage: sharedStore ? 'mods-data' : 'mod-dir' });
+      }
       if (request.method !== 'POST') return json(405, { ok: false, error: 'METHOD_NOT_ALLOWED' });
       if (!fromLocalPanel(request)) return json(403, { ok: false, error: 'FORBIDDEN_ORIGIN' });
       const body = readBody(request);
@@ -230,6 +278,7 @@ export default {
       if (typeof wanted !== 'number' || !Number.isFinite(wanted)) return json(400, { ok: false, error: 'BAD_REQUEST' });
       const next = Math.min(MAX_UN_SLOTS, Math.max(1, Math.trunc(wanted)));
       // Persist before adopting the value so a write failure leaves the panel and crews consistent.
+      // Newer runtimes expose ctx.storage.shared() backed by <dataFolder>/mods-data/<modId>.json.
       try {
         if (sharedStore) {
           sharedStore.write({ slots: next });
@@ -237,12 +286,12 @@ export default {
           writeJsonAtomic(join(ctx.modDir, CONFIG_FILE), { slots: next });
         }
       } catch (error) {
-        ctx.logger.warn('united-action: cannot save ' + CONFIG_FILE + ': ' + describeError(error));
+        ctx.logger.warn('united-action: cannot save ' + configLocation + ': ' + describeError(error));
         return json(500, { ok: false, error: 'WRITE_FAILED', slots: UN_SLOTS });
       }
       UN_SLOTS = next;
-      ctx.logger.info('united-action: line-up slots set to ' + UN_SLOTS);
-      return json(200, { ok: true, slots: UN_SLOTS });
+      ctx.logger.info('united-action: line-up slots set to ' + UN_SLOTS + ' (' + configLocation + ')');
+      return json(200, { ok: true, slots: UN_SLOTS, storage: sharedStore ? 'mods-data' : 'mod-dir' });
     });
     ctx.routes.http.register('/api/lineup', (request) => {
       syncCatalogue();
@@ -271,18 +320,32 @@ export default {
       // null keeps a slot empty: the panel sends it so a vehicle above never shifts down a crew.
       // Duplicates and units the branch has no page for are dropped to null.
       const seen = new Set<string>();
+      const removed: string[] = [];
       const accepted: (string | null)[] = trimHoles(
         list.slice(0, UN_SLOTS).map((name) => {
-          if (typeof name !== 'string' || name === '' || !selectableNames.has(name) || !hangar.has(name) || seen.has(name)) {
+          if (typeof name !== 'string' || name === '') return null;
+          if (!selectableNames.has(name) || !hangar.has(name) || seen.has(name)) {
+            removed.push(name);
             return null;
           }
           seen.add(name);
           return name;
         }),
       );
+      if (list.length > UN_SLOTS) {
+        for (const name of list.slice(UN_SLOTS)) {
+          if (typeof name === 'string' && name !== '') removed.push(name);
+        }
+      }
+      // Persist before updating the in-memory cache so a failed write keeps them consistent.
+      try {
+        ctx.storage.forPlayer(player).write({ vehicles: accepted, pending: true });
+      } catch (error) {
+        ctx.logger.warn('united-action: cannot save line-up for ' + player + ': ' + describeError(error));
+        return json(500, { ok: false, error: 'WRITE_FAILED' });
+      }
       lineups.set(player, accepted);
-      ctx.storage.forPlayer(player).write({ vehicles: accepted, pending: true });
-      return json(200, { ok: true, player, vehicles: accepted });
+      return json(200, { ok: true, player, vehicles: accepted, removed });
     });
     ctx.routes.http.register('/status', () => {
       syncCatalogue();
@@ -374,16 +437,37 @@ function readVehicleDataset(view: DatasetsView | undefined): readonly unknown[] 
  * with fields of an unexpected type, are dropped instead of being coerced: a half-read entry would
  * show up as a nameless card.
  */
+function brFromEconomicRank(mrank: number): number {
+  const step = Math.max(0, Math.trunc(mrank));
+  const rem = step % 3;
+  return 1 + Math.floor(step / 3) + (rem === 0 ? 0 : rem === 1 ? 0.3 : 0.7);
+}
+
 function normaliseCatalogue(source: readonly unknown[]): VehicleInfo[] {
   const vehicles: VehicleInfo[] = [];
   for (const entry of source) {
     if (entry === null || typeof entry !== 'object') continue;
-    const vehicle = entry as { readonly name?: unknown; readonly rank?: unknown; readonly unitClass?: unknown; readonly country?: unknown };
+    const vehicle = entry as {
+      readonly name?: unknown;
+      readonly rank?: unknown;
+      readonly unitClass?: unknown;
+      readonly country?: unknown;
+      readonly economicRankHistorical?: unknown;
+      readonly economicRank?: unknown;
+      readonly br?: unknown;
+    };
     if (typeof vehicle.name !== 'string' || vehicle.name === '') continue;
     const unitClass = typeof vehicle.unitClass === 'string' ? vehicle.unitClass : '';
+    const mrank = typeof vehicle.economicRankHistorical === 'number' && Number.isFinite(vehicle.economicRankHistorical)
+      ? vehicle.economicRankHistorical
+      : (typeof vehicle.economicRank === 'number' && Number.isFinite(vehicle.economicRank) ? vehicle.economicRank : undefined);
+    const br = typeof vehicle.br === 'number' && Number.isFinite(vehicle.br)
+      ? Math.round(vehicle.br * 10) / 10
+      : (mrank !== undefined ? Math.round(brFromEconomicRank(mrank) * 10) / 10 : undefined);
     vehicles.push({
       name: vehicle.name,
       rank: typeof vehicle.rank === 'number' ? vehicle.rank : 0,
+      ...(br !== undefined ? { br } : {}),
       unitClass,
       country: typeof vehicle.country === 'string' ? vehicle.country : '',
       branch: branchOfClass(unitClass),

@@ -3,9 +3,9 @@
 [![checks](https://github.com/Jiabailisan/wto-united-action/actions/workflows/ci.yml/badge.svg)](https://github.com/Jiabailisan/wto-united-action/actions/workflows/ci.yml)
 
 - Mod ID: `jiabailisan.united-action`
-- Version: `1.1.2`
+- Version: `1.1.4`
 - Author: `Jiabailisan`
-- Target: `WT-Offline` (`format: 1`, `api_version: "0.1-experimental"`, `2.61.0.*`)
+- Target: `WT-Offline` (`format: 1`, `api_version: "0.1-experimental"`, `2.61.*` / `2.63.*`)
 - License: [AGPL-3.0](LICENSE)（`tools/lib/blk`、`tools/lib/vromfs` 原样复制自 [WT-Offline](https://git.wto-project.net/Sh3ll_in_Sh3ll/WT-Offline) 的 `packages/blk/src` 与 `packages/vromfs/src`；上游以 AGPL-3.0-or-later 发布，复制件未修改）
 
 本文档中英对照，两段内容一一对应。/ This README is bilingual; both halves mirror each other.
@@ -43,8 +43,8 @@
    `--game` 可为离线副本根目录或其 `wtoffline\stock`，脚本自动识别；输出 `self-check passed` 即可。
    `--game` accepts the offline copy root or its `wtoffline\stock`; the script detects both. `self-check passed` means it is ready.
 
-   前两条读取客户端包（只读），会逐个核对 8 个 GUI 脚本片段是否在该客户端的脚本里恰好出现一次，并确认客户端就是补丁记录的 `2.61.0.67`；第三条不需要客户端，用 `tools\fixtures\gui-patches.json` 里记录的脚本与片段指纹离线校验（CI 跑的就是这一条）。
-   The first two read the client packs (read-only) and check that all eight GUI script fragments occur exactly once in that client's scripts and that the client is the recorded `2.61.0.67`; the third needs no client and verifies the same fragments offline against the fingerprints in `tools\fixtures\gui-patches.json` (this is the check CI runs).
+   前两条读取客户端包（只读），会逐个核对 GUI 脚本补丁是否在当前客户端里恰好命中一个可用变体（兼容 `2.61.0.67` 与 `2.63.0.24`）；第三条不需要客户端，用 `tools\fixtures\gui-patches.json` 里记录的多版本指纹离线校验（CI 跑的就是这一条）。
+   The first two read the client packs (read-only) and check that each GUI script patch has one variant matching that client (`2.61.0.67` and `2.63.0.24`); the third needs no client and verifies all fragments offline against the fingerprints in `tools\fixtures\gui-patches.json` (this is the check CI runs).
 4. 启动器点「启动游戏」（首次会重建 char / aces / gui / lang / atlases 包）。
    Launch the game from the launcher (the first run rebuilds the char / aces / gui / lang / atlases packs).
 
@@ -57,12 +57,11 @@
 - **多账号**：队列与拥有状态按账号隔离；检测到多个已读档账号时须在标题栏选择，切换后自动载入该账号队列，加载完成前保存按钮禁用。
   **Accounts**: line-ups and ownership are per account; with several accounts the header asks you to pick one, switching loads that account's queue, and Save stays disabled until it has loaded.
 - **刷新与分页**：列表分批加载（300/次），可点下方「加载更多」或滚动到底继续；「刷新」按钮或切回标签页只更新拥有状态与目录，不覆盖未保存的编辑。
+  **Refresh & paging**: the grid loads 300 at a time - use the **Load more** button or scroll to the bottom; the refresh button or returning to the tab only updates ownership and the catalogue, never an unsaved draft.
 - **写入只接受面板本身**：保存队列与修改队列格数只接受由本地面板页面（`127.0.0.1:<端口>`）发起的请求，其他来源的 POST 返回 `403 FORBIDDEN_ORIGIN`；读取接口不受影响。用命令行脚本直接写时请带上本机 `Host` 头。
   **Writes come from the panel only**: saving a line-up or changing the slot count is accepted only from the local panel page (`127.0.0.1:<port>`); a POST from any other origin returns `403 FORBIDDEN_ORIGIN`. Read endpoints are unaffected, and a script that writes directly must send a local `Host` header.
-- **队列长度**：面板筛选栏右侧的「队列格数」输入框（1–100，默认 10）可直接改；保存后服务端写入 `united-action.config.json`，返回机库重进一次按新数量建/收乘员槽（收起的槽位归档到 `wtoClosedCrews`，不会丢训练记录）。也可直接编辑该文件后重启游戏。
-  **Refresh & paging**: the grid loads 300 at a time - use the **Load more** button or scroll to the bottom; the refresh button or returning to the tab only updates ownership and the catalogue, never an unsaved draft.
-  **Line-up size**: edit the **Slots** box in the panel filter bar (1-100, default 10); saving writes `united-action.config.json` and the crew slots are rebuilt on the next profile read (surplus slots are parked in `wtoClosedCrews` instead of losing their training history). Editing the file and restarting works too.
-  **Refresh**: the button or returning to the tab only updates ownership and the catalogue; unsaved edits are kept.
+- **队列长度与数据保存**：面板筛选栏右侧的「队列格数」输入框（1–100，默认 10）可直接改；保存后优先写入客户端数据目录的 `mods-data/jiabailisan.united-action.json`（仅在旧运行时不支持 `storage.shared()` 时回退写入模组目录的 `united-action.config.json`），返回机库重进一次按新数量建/收乘员槽（收起的槽位归档到 `wtoClosedCrews`，不会丢训练记录）。玩家队列由运行时保存在 `saves/<userId>/mods/jiabailisan.united-action.json`。
+  **Line-up size & storage**: edit the **Slots** box in the panel filter bar (1-100, default 10); saving writes `mods-data/jiabailisan.united-action.json` in the client data folder (falling back to `united-action.config.json` in the mod folder only on older runtimes without `storage.shared()`), and crew slots are rebuilt on the next profile read (surplus slots are parked in `wtoClosedCrews` instead of losing their training history). Per-player line-ups are stored under `saves/<userId>/mods/jiabailisan.united-action.json`.
 
 ## 文件结构 / Layout
 
